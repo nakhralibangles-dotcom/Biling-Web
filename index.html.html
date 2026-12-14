@@ -1,0 +1,2691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My billing app</title>
+    
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        :root {
+            --odoo-purple: #714B67;
+            --odoo-purple-dark: #5a3c52;
+            --odoo-teal: #00A09D;
+            --odoo-teal-dark: #00827f;
+            --gray-ef: #efefef;
+            --gray-200: #e5e7eb;
+            --text-dark: #2c2c2c;
+            --danger: #dc2626;
+            --danger-hover: #b91c1c;
+            --success: #16a34a;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+        body { background: #f8f9fa; color: var(--text-dark); height: 100vh; display: flex; flex-direction: column; overflow: hidden; }
+
+        /* --- Global Top Navigation Bar --- */
+        .odoo-navbar {
+            background: var(--odoo-purple);
+            color: white;
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 50px;
+            flex-shrink: 0;
+        }
+        .nav-brand { font-weight: 700; font-size: 1.2rem; display: flex; align-items: center; gap: 10px; }
+        .nav-brand span { background: white; color: var(--odoo-purple); padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; }
+        .nav-actions { display: flex; gap: 10px; }
+        .nav-btn { background: rgba(255,255,255,0.1); border: none; color: white; padding: 6px 12px; border-radius: 4px; cursor: pointer; font-weight: 600; }
+        .nav-btn:hover { background: rgba(255,255,255,0.2); }
+        .nav-btn.active { background: var(--odoo-teal); }
+
+        /* --- Workspace Configurations --- */
+        .pos-workspace { display: flex; flex: 1; overflow: hidden; }
+        .left-panel { width: 460px; background: white; border-right: 1px solid #ccc; display: flex; flex-direction: column; }
+        .right-panel { flex: 1; display: flex; flex-direction: column; background: #f3f4f6; }
+
+        /* --- Order Running Feed Window --- */
+        .order-container { flex: 1; overflow-y: auto; padding: 15px; }
+        .order-title { font-size: 0.9rem; color: gray; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+        .editable-ref-input { border: 1px solid #cbd5e1; padding: 2px 6px; font-weight: bold; border-radius: 4px; color: var(--odoo-purple); width: 100px; }
+        .editable-ref-input:focus { outline: none; border-color: var(--odoo-teal); background: #f0fdfa; }
+        #customer-active-indicator { background: #e0f2fe; color: #0369a1; padding: 6px 10px; border-radius: 4px; font-size: 0.85rem; margin-bottom: 10px; font-weight: 600; }
+        
+        .order-line { display: flex; justify-content: space-between; align-items: center; padding: 10px 8px; cursor: pointer; border-radius: 4px; gap: 10px; border-bottom: 1px solid #f1f5f9; }
+        .order-line.selected { background: #e2e8f0; font-weight: 600; }
+        .order-line-meta { font-size: 0.85rem; color: #666; margin-top: 2px; }
+        
+        .qty-inline-input { width: 55px; padding: 4px; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: bold; text-align: center; font-size: 0.9rem; margin-right: 5px; }
+        .qty-inline-input:focus { border-color: var(--odoo-teal); outline: none; }
+
+        .cart-line-delete-trigger { background: transparent; border: none; color: #aaa; cursor: pointer; padding: 4px 8px; font-size: 1rem; border-radius: 4px; transition: all 0.2s; }
+        .cart-line-delete-trigger:hover { color: var(--danger); background: #fee2e2; }
+
+        .summary-pad { background: var(--gray-ef); padding: 15px; border-top: 1px solid #ccc; }
+        .summary-row { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 0.95rem; align-items: center; }
+        .summary-total { font-size: 1.6rem; font-weight: 700; color: var(--odoo-purple); margin-top: 5px; border-top: 1px dashed #bbb; padding-top: 5px; }
+        
+        .global-disc-input { width: 65px; padding: 4px; text-align: center; font-weight: bold; border: 1px solid #ccc; border-radius: 4px; }
+
+        /* --- Keypad Controls Matrix --- */
+        .control-pads { display: flex; background: #e0e0e0; padding: 10px; gap: 10px; border-top: 1px solid #ccc; }
+        .action-pad { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+        .action-btn { background: #f4f4f4; border: 1px solid #bbb; padding: 12px; border-radius: 6px; cursor: pointer; font-weight: 600; text-align: center; }
+        .btn-pay { background: var(--odoo-teal); color: white; font-size: 1.1rem; flex: 1; display: flex; align-items: center; justify-content: center; border: none; border-radius: 4px; cursor: pointer; }
+        .btn-discard { background: #fee2e2; color: var(--danger); border: 1px solid #fca5a5 !important; }
+        .btn-discard:hover { background: #fecaca; }
+
+        .numpad-matrix { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; width: 240px; }
+        .num-key { background: white; border: 1px solid #ccc; border-radius: 4px; padding: 15px 0; font-size: 1.1rem; font-weight: 600; cursor: pointer; text-align: center; }
+        .num-key.mode-active { background: var(--odoo-purple); color: white; }
+
+        /* --- Category Hierarchy Explorer System --- */
+        .catalog-bar { background: white; padding: 10px 15px; border-bottom: 1px solid #ccc; display: flex; gap: 15px; align-items: center; }
+        .search-wrapper { position: relative; flex: 1; }
+        .search-wrapper input { width: 100%; padding: 8px 12px 8px 35px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.95rem; }
+        .search-wrapper i { position: absolute; left: 12px; top: 11px; color: #aaa; }
+        
+        .barcode-scanner-wrapper { position: relative; width: 280px; }
+        .barcode-scanner-wrapper input { width: 100%; padding: 8px 12px 8px 35px; border: 2px solid var(--odoo-purple); border-radius: 4px; background: #fffdfa; font-weight: 600; font-size: 0.95rem; }
+        .barcode-scanner-wrapper i { position: absolute; left: 12px; top: 11px; color: var(--odoo-purple); }
+
+        .breadcrumb-trail { background: white; padding: 8px 15px; border-bottom: 1px solid #ddd; font-size: 0.9rem; display: flex; gap: 5px; align-items: center; color: #666; }
+        .breadcrumb-link { color: var(--odoo-teal); cursor: pointer; font-weight: 600; }
+        
+        .product-grid { flex: 1; overflow-y: auto; padding: 15px; display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; align-content: start; }
+        .grid-node { background: white; border: 1px solid #ccc; border-radius: 6px; overflow: hidden; display: flex; flex-direction: column; position: relative; height: 160px; cursor: grab; transition: transform 0.15s ease, box-shadow 0.15s ease; user-select: none; }
+        .grid-node:active { cursor: grabbing; }
+        .grid-node.dragging { opacity: 0.4; border: 2px dashed var(--odoo-purple); }
+        .node-click-zone { flex: 1; display: flex; flex-direction: column; cursor: pointer; }
+        .node-img { height: 80px; background: #f3f4f6; color: #aaa; display: flex; align-items: center; justify-content: center; font-size: 1.8rem; position: relative; }
+        .node-details { padding: 8px; font-size: 0.85rem; flex: 1; display: flex; flex-direction: column; justify-content: space-between; }
+        
+        .node-delete-btn { position: absolute; top: 5px; right: 5px; background: rgba(220, 38, 38, 0.9); color: white; border: none; padding: 4px 7px; border-radius: 4px; cursor: pointer; font-size: 0.75rem; z-index: 10; display: none; }
+        .grid-node:hover .node-delete-btn { display: block; }
+
+        .node-folder { border-top: 4px solid var(--odoo-purple); background: #fffcf7; }
+        .node-folder .node-img { background: #fdf6e2; color: #e6a23c; }
+
+        /* --- Overlay Management Screens --- */
+        .management-view { flex: 1; padding: 30px; overflow-y: auto; background: white; }
+        .management-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .input-card { background: #f9fafb; padding: 20px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 25px; }
+        .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px; margin-bottom: 15px; }
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        .form-group label { font-size: 0.85rem; font-weight: 600; }
+        .form-group input, .form-group select { padding: 8px; border: 1px solid #ccc; border-radius: 4px; }
+
+        .odoo-modal { position: fixed; top:0; left:0; width:100vw; height:100vh; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: white; border-radius: 8px; width: 700px; max-width: 95%; display: flex; flex-direction: column; max-height: 85vh; }
+        .modal-header { background: var(--odoo-purple); color: white; padding: 15px 20px; font-weight: 600; display: flex; justify-content: space-between; }
+        .modal-body { padding: 20px; overflow-y: auto; }
+        
+        .customer-list-row { display: flex; justify-content: space-between; padding: 12px; border: 1px solid #eee; border-radius: 6px; margin-bottom: 8px; cursor: pointer; }
+        .customer-list-row:hover { background: #f0fdfa; border-color: var(--odoo-teal); }
+        .customer-list-row.selected { background: var(--odoo-teal); color: white; }
+
+        .hidden { display: none !important; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e2e8f0; }
+        th { background: #f8f9fa; }
+        
+        .table-input { width: 100%; padding: 6px; border: 1px solid #ccc; border-radius: 4px; font-size: 0.9rem; }
+        .table-input:focus { border-color: var(--odoo-teal); outline: none; background: #f0fdfa; }
+
+        /* --- Payment Mode Toggle Buttons --- */
+        .pay-mode-group { display: flex; gap: 10px; }
+        .pay-mode-btn {
+            flex: 1;
+            padding: 10px 14px;
+            border: 2px solid #cbd5e1;
+            background: #f8fafc;
+            border-radius: 6px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            color: #475569;
+            transition: all 0.15s ease;
+        }
+        .pay-mode-btn:hover { border-color: var(--odoo-teal); }
+        .pay-mode-btn.active {
+            border-color: var(--odoo-teal);
+            background: #f0fdfa;
+            color: var(--odoo-teal-dark);
+        }
+
+        .day-slip-metric-bar { display: flex; gap: 20px; margin-bottom: 20px; }
+        .metric-card { background: #f0fdf4; border: 1px solid #bbf7d0; padding: 15px; border-radius: 6px; flex: 1; }
+        .metric-card.total-sales { background: #f0f9ff; border-color: #bae6fd; }
+        .metric-card.total-returns { background: #fef2f2; border-color: #fca5a5; }
+        .metric-title { font-size: 0.85rem; text-transform: uppercase; color: #666; font-weight: 600; }
+        .metric-value { font-size: 1.8rem; font-weight: 700; color: #111; margin-top: 5px; }
+        
+        /* Breakdown Section Formatting */
+        .breakdown-section { margin-bottom: 25px; }
+        .breakdown-title { font-size: 1rem; margin-bottom: 10px; color: var(--odoo-purple); display: flex; align-items: center; gap: 8px; font-weight: 700; }
+        .breakdown-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; }
+
+        /* Items Nested Dropdown Styling in Day Slip */
+        .history-items-dropdown { background: #fdfdfd; font-size: 0.85rem; padding: 8px 12px; border-left: 3px solid var(--odoo-purple); margin-top: 6px; border-radius: 0 4px 4px 0; }
+        .history-item-row { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px dashed #e5e7eb; color: #444; }
+        .history-item-row:last-child { border-bottom: none; }
+        .clickable-name { color: var(--odoo-purple); font-weight: 600; cursor: pointer; text-decoration: underline; }
+        .clickable-name:hover { color: var(--odoo-teal); }
+
+        /* Goods Return Staging Basket */
+        .return-basket-container { background: #fff; border: 1px solid #cbd5e1; border-radius: 6px; margin-top: 15px; padding: 12px; }
+        .return-basket-header { font-size: 0.9rem; font-weight: 700; margin-bottom: 8px; color: var(--odoo-purple); display: flex; justify-content: space-between; align-items: center; }
+
+        /* --- HIGH DEFINITION PRINTING FRAME SYSTEM --- */
+        #receipt-print-window, #dayslip-print-window, #monthslip-print-window, #crm-print-window {
+            display: none;
+            background: white;
+            color: black;
+            line-height: 1.4;
+            padding: 15px 15px 15px 35px;
+            position: relative;
+        }
+        
+        #receipt-print-window, #receipt-print-window * ,
+        #dayslip-print-window, #dayslip-print-window * ,
+        #monthslip-print-window, #monthslip-print-window * ,
+        #crm-print-window, #crm-print-window * {
+            font-family: 'Arial', 'Helvetica', sans-serif !important;
+            font-size: 13px;
+        }
+
+        .punch-hole {
+            position: absolute;
+            left: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid #000;
+            border-radius: 50%;
+            background-color: white;
+            z-index: 100;
+        }
+
+        .receipt-watermark {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 240px;
+            max-width: 70%;
+            height: auto;
+            opacity: 0.12;
+            pointer-events: none;
+            z-index: 0;
+            object-fit: contain;
+        }
+
+        .nakhrali-brand-title {
+            font-family: 'Cinzel', 'Cormorant Garamond', Georgia, 'Times New Roman', serif !important;
+            font-size: 24px !important;
+            font-weight: 700 !important;
+            letter-spacing: 2px;
+            color: #111;
+            margin-bottom: 4px;
+            line-height: 1.1;
+        }
+        .nakhrali-brand-title .swash-r {
+            display: inline-block;
+            transform: scaleY(1.08);
+            transform-origin: top center;
+        }
+
+        .receipt-content-layer {
+            position: relative;
+            z-index: 2;
+        }
+
+        @media print {
+            @page { size: A5; margin: 4mm; }
+            body * { visibility: hidden; }
+            .print-active-receipt #receipt-print-window, 
+            .print-active-receipt #receipt-print-window * { visibility: visible; }
+            .print-active-receipt #receipt-print-window { position: absolute; left: 0; top: 0; width: 148mm; display: block !important; }
+            
+            .print-active-dayslip #dayslip-print-window, 
+            .print-active-dayslip #dayslip-print-window * { visibility: visible; }
+            .print-active-dayslip #dayslip-print-window { position: absolute; left: 0; top: 0; width: 148mm; display: block !important; }
+
+            .print-active-monthslip #monthslip-print-window, 
+            .print-active-monthslip #monthslip-print-window * { visibility: visible; }
+            .print-active-monthslip #monthslip-print-window { position: absolute; left: 0; top: 0; width: 148mm; display: block !important; }
+
+            .print-active-crm #crm-print-window, 
+            .print-active-crm #crm-print-window * { visibility: visible; }
+            .print-active-crm #crm-print-window { position: absolute; left: 0; top: 0; width: 148mm; display: block !important; }
+        }
+
+    </style>
+</head>
+<body>
+
+    <header class="odoo-navbar">
+        <div class="nav-brand"><i class="fa-solid fa-cubes"></i> My billing app</div>
+        <div class="nav-actions">
+            <button class="nav-btn active" id="tab-pos" onclick="switchMainWorkspace('pos')"><i class="fa-solid fa-th"></i> Dashboard Floor</button>
+            <button class="nav-btn" id="tab-products" onclick="switchMainWorkspace('products')"><i class="fa-solid fa-boxes-stacked"></i> Master Products</button>
+            <button class="nav-btn" id="tab-customers" onclick="switchMainWorkspace('customers')"><i class="fa-solid fa-users"></i> Client Directory</button>
+            <button class="nav-btn" id="tab-returns" onclick="switchMainWorkspace('returns')"><i class="fa-solid fa-rotate-left"></i> Goods Return</button>
+            <button class="nav-btn" id="tab-quickbill" onclick="switchMainWorkspace('quickbill')"><i class="fa-solid fa-bolt"></i> Quick Bill</button>
+            <button class="nav-btn" id="tab-history" onclick="switchMainWorkspace('history')"><i class="fa-solid fa-receipt"></i> Day Slip</button>
+        </div>
+    </header>
+
+    <main class="pos-workspace">
+        
+        <section class="left-panel" id="sidebar-panel">
+            <div class="order-container">
+                <div class="order-title">Estimate Node Ref: <input type="text" id="lbl-order-id" class="editable-ref-input"></div>
+                <div id="customer-active-indicator" class="hidden"></div>
+                <div id="order-lines-bucket"></div>
+            </div>
+
+            <div class="summary-pad">
+                <div class="summary-row"><span>Subtotal</span><span>₹<span id="sum-subtotal">0.00</span></span></div>
+                <div class="summary-row">
+                    <span>Discount Allocation (%)</span>
+                    <span><input type="number" id="sum-global-discount" class="global-disc-input" min="0" max="100" value="0" oninput="refreshInvoiceDisplayWorkspace()"> %</span>
+                </div>
+                <div class="summary-total">Total: ₹<span id="sum-grand">0.00</span></div>
+            </div>
+
+            <div class="control-pads">
+                <div class="numpad-matrix">
+                    <button class="num-key" onclick="pressNum('1')">1</button>
+                    <button class="num-key" onclick="pressNum('2')">2</button>
+                    <button class="num-key" onclick="pressNum('3')">3</button>
+                    <button class="num-key mode-active" id="mode-qty" onclick="changeNumpadMode('qty')">Qty</button>
+                    
+                    <button class="num-key" onclick="pressNum('4')">4</button>
+                    <button class="num-key" onclick="pressNum('5')">5</button>
+                    <button class="num-key" onclick="pressNum('6')">6</button>
+                    <button class="num-key" id="mode-disc" onclick="changeNumpadMode('disc')">Disc</button>
+                    
+                    <button class="num-key" onclick="pressNum('7')">7</button>
+                    <button class="num-key" onclick="pressNum('8')">8</button>
+                    <button class="num-key" onclick="pressNum('9')">9</button>
+                    <button class="num-key" id="mode-price" onclick="changeNumpadMode('price')">Price</button>
+                    
+                    <button class="num-key" onclick="pressNum('+/-')">+/-</button>
+                    <button class="num-key" onclick="pressNum('0')">0</button>
+                    <button class="num-key" onclick="pressNum('.')">.</button>
+                    <button class="num-key" style="color:var(--danger);" onclick="pressNum('backspace')"><i class="fa-solid fa-backspace"></i></button>
+                </div>
+                <div class="action-pad">
+                    <button class="action-btn" onclick="launchCustomerSelectionModal()"><i class="fa-solid fa-user-circle"></i> Client Card</button>
+                    <button class="action-btn btn-discard" onclick="discardCurrentBillCart()"><i class="fa-solid fa-trash-can"></i> Discard Bill</button>
+                    <button class="action-btn btn-pay" onclick="triggerCheckoutModal()"><i class="fa-solid fa-credit-card"></i> Pay</button>
+                </div>
+            </div>
+        </section>
+
+        <section class="right-panel" id="view-pos">
+            <div class="catalog-bar">
+                <div class="search-wrapper">
+                    <i class="fa-solid fa-search"></i>
+                    <input type="text" id="catalog-search" placeholder="Query products by name..." oninput="debouncedCatalogSearch()">
+                </div>
+                
+                <div class="barcode-scanner-wrapper">
+                    <i class="fa-solid fa-barcode"></i>
+                    <input type="text" id="barcode-scan-catcher" placeholder="Scan Barcode & hit Enter..." onkeydown="handleBarcodeScannerPipeline(event)">
+                </div>
+            </div>
+            
+            <div class="breadcrumb-trail" id="category-breadcrumb-trail"></div>
+            <div class="product-grid" id="catalog-grid-target"></div>
+        </section>
+
+        <section class="management-view hidden" id="view-products">
+            <div class="management-header">
+                <h2>Inventory Catalog Management (Editable)</h2>
+                <div style="display:flex; gap:10px; align-items:center;">
+                    <input type="text" id="inv-table-search" placeholder="Filter products/barcodes..." style="padding:8px 12px; border:1px solid #ccc; border-radius:4px; width:240px;" oninput="debouncedInventorySearch()">
+                    <span id="inv-count-badge" style="font-size:0.85rem; color:gray; font-weight:600;"></span>
+                </div>
+            </div>
+            <div class="input-card">
+                <h3>Add New Record Node</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>Type</label>
+                        <select id="inv-type" onchange="toggleFormFields()">
+                            <option value="product">Retail Item (File)</option>
+                            <option value="category">Category Node (Folder)</option>
+                        </select>
+                    </div>
+                    <div class="form-group"><label>Name Label</label><input type="text" id="inv-name" placeholder="Name"></div>
+                    <div class="form-group field-item-only"><label>Pricing (₹)</label><input type="number" id="inv-price" step="0.01" value="0.00"></div>
+                    <div class="form-group field-item-only"><label>Barcode</label><input type="text" id="inv-barcode" placeholder="Barcode code"></div>
+                    <div class="form-group"><label>Parent Folder Mapping</label>
+                        <select id="inv-parent-id"></select>
+                    </div>
+                </div>
+                <button class="btn-pay" style="padding:10px 20px;" onclick="commitNewInventoryNode()">Save New Item</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Resource Name Label</th>
+                        <th>Type Structural Form</th>
+                        <th>Base Value (₹)</th>
+                        <th>Barcode Key Mapping</th>
+                        <th>Parent Folder Target</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="inventory-table-target"></tbody>
+            </table>
+        </section>
+
+        <section class="management-view hidden" id="view-customers">
+            <div class="management-header">
+                <div>
+                    <h2>Client Relationship Directory Configuration</h2>
+                    <p style="color: gray;">Manage customer information and print directory summaries.</p>
+                </div>
+                <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
+                    <input type="text" id="crm-table-search" placeholder="Search clients by name, phone, email, GSTIN..." style="padding:8px 12px; border:1px solid #ccc; border-radius:4px; width:260px;" oninput="debouncedCRMSearch()">
+                    <span id="crm-count-badge" style="font-size:0.85rem; color:gray; font-weight:600;"></span>
+                    <button class="btn-pay" style="padding:10px 24px; flex:none;" onclick="executeCRMPrintPipeline()"><i class="fa-solid fa-print"></i> Print Directory</button>
+                </div>
+            </div>
+            <div class="input-card">
+                <h3>Register Brand Client Profile</h3>
+                <div class="form-grid">
+                    <div class="form-group"><label>Customer Name</label><input type="text" id="cust-form-name" placeholder="John Doe"></div>
+                    <div class="form-group"><label>Telephone Number</label><input type="text" id="cust-form-phone" placeholder="+91-"></div>
+                    <div class="form-group"><label>Email Invoicing Address</label><input type="text" id="cust-form-email" placeholder="client@domain.internal"></div>
+                    <div class="form-group"><label>GSTIN / Identification Ref</label><input type="text" id="cust-form-taxid" placeholder="07AAAAA1111A1Z1"></div>
+                </div>
+                <button class="btn-pay" style="padding:10px 20px;" onclick="createNewCustomerProfile()">Save Client Account</button>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Customer Identity</th>
+                        <th>Phone Mapping No.</th>
+                        <th>Email Destination</th>
+                        <th>GSTIN Identification</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="crm-table-target"></tbody>
+            </table>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:12px;">
+                <span id="crm-showing-label" style="font-size:0.85rem; color:#555;"></span>
+                <button id="crm-load-more-btn" class="action-btn hidden" style="padding:6px 14px;" onclick="loadMoreCRMRows()">Show More Clients</button>
+            </div>
+        </section>
+
+        <section class="management-view hidden" id="view-returns">
+            <div class="management-header">
+                <div>
+                    <h2>Goods Return & Credit Adjustment</h2>
+                    <p style="color: gray;">Process returned stock and issue refunds. Processed return amounts are automatically deducted from Day Slip net sales.</p>
+                </div>
+            </div>
+
+            <div class="input-card">
+                <h3>Select & Add Items to Return</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Scan Barcode</label>
+                        <input type="text" id="ret-barcode-input" placeholder="Scan Barcode & press Enter..." onkeydown="handleReturnBarcodeScan(event)">
+                    </div>
+                    <div class="form-group">
+                        <label>Select Master Product</label>
+                        <select id="ret-catalog-select" onchange="populateReturnItemFromCatalog()">
+                            <option value="">-- Choose from Catalog or enter custom --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Item Name / Product</label>
+                        <input type="text" id="ret-item-name" placeholder="e.g. Bindi (Price: 50)">
+                    </div>
+                    <div class="form-group">
+                        <label>Return Quantity</label>
+                        <input type="number" id="ret-item-qty" min="1" value="1" oninput="recalculateReturnItemAmount()">
+                    </div>
+                    <div class="form-group">
+                        <label>Refund Amount (₹)</label>
+                        <input type="number" id="ret-item-amount" step="0.01" placeholder="0.00">
+                    </div>
+                </div>
+                <button class="action-btn" style="padding:8px 16px; background:var(--odoo-purple); color:white; border:none; margin-bottom:10px;" onclick="addItemToReturnStagingBasket()">
+                    <i class="fa-solid fa-plus"></i> Add Item to Return List
+                </button>
+
+                <!-- Multi Item Return Staging Table -->
+                <div class="return-basket-container">
+                    <div class="return-basket-header">
+                        <span>Items Selected for Return</span>
+                        <span>Total Refund: ₹<span id="ret-basket-total">0.00</span></span>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Item Description</th>
+                                <th style="width:80px; text-align:center;">Qty</th>
+                                <th style="width:120px; text-align:right;">Amount (₹)</th>
+                                <th style="width:80px; text-align:center;">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="ret-basket-table-body">
+                            <tr><td colspan="4" style="text-align:center; color:gray; padding:10px;">No items added to return list yet.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <div class="form-grid" style="margin-top:15px;">
+                    <div class="form-group">
+                        <label>Customer Name (Optional)</label>
+                        <input type="text" id="ret-cust-name" placeholder="Walk-in / Client Name">
+                    </div>
+                    <div class="form-group">
+                        <label>Reason for Return</label>
+                        <input type="text" id="ret-reason" placeholder="Damaged, Exchange, Defective, etc.">
+                    </div>
+                </div>
+
+                <button class="btn-pay" style="padding:10px 20px; background:var(--danger);" onclick="processGoodsReturnEntry()">
+                    <i class="fa-solid fa-rotate-left"></i> Process Return & Deduct Sales
+                </button>
+            </div>
+
+            <h3>Recent Goods Returns</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Return Ref</th>
+                        <th>Date & Time</th>
+                        <th>Customer</th>
+                        <th>Returned Item Details</th>
+                        <th>Reason</th>
+                        <th style="text-align:right;">Refund Amount (Deduction)</th>
+                        <th style="text-align:center;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="returns-table-target"></tbody>
+            </table>
+        </section>
+
+        <section class="management-view hidden" id="view-quickbill">
+            <div class="management-header">
+                <div>
+                    <h2>Quick Bill Entry (Fast Billing)</h2>
+                    <p style="color: gray;">Enter an amount and link a customer to rapidly record a sale into the Day Slip ledger without selecting individual catalog items.</p>
+                </div>
+            </div>
+
+            <div class="input-card">
+                <h3>Create Fast Bill</h3>
+                <div class="form-grid">
+                    <div class="form-group">
+                        <label>Bill Amount (₹) *</label>
+                        <input type="number" id="qb-amount" step="0.01" min="0.01" placeholder="0.00" style="font-size:1.2rem; font-weight:700;" onkeydown="if(event.key==='Enter') processQuickBillEntry(false)">
+                    </div>
+                    <div class="form-group">
+                        <label>Mode of Payment</label>
+                        <select id="qb-payment-mode" style="font-weight: 600;">
+                            <option value="Cash">Cash</option>
+                            <option value="Online">Online</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Link Existing Client (Optional)</label>
+                        <select id="qb-customer-select" onchange="handleQuickBillCustomerSelect()">
+                            <option value="">-- Walk-in / Custom Customer --</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Customer Name</label>
+                        <input type="text" id="qb-cust-name" placeholder="Walk-in Customer">
+                    </div>
+                    <div class="form-group">
+                        <label>Contact Phone (Optional)</label>
+                        <input type="text" id="qb-cust-phone" placeholder="N/A">
+                    </div>
+                    <div class="form-group">
+                        <label>Description / Note (Optional)</label>
+                        <input type="text" id="qb-note" placeholder="Quick Sale">
+                    </div>
+                </div>
+                <div style="display:flex; gap:10px; flex-wrap:wrap;">
+                    <button class="btn-pay" style="padding:10px 20px; flex:none;" onclick="processQuickBillEntry(false)">
+                        <i class="fa-solid fa-bolt"></i> Save Quick Bill to Day Slip
+                    </button>
+                    <button class="btn-pay" style="padding:10px 20px; flex:none; background:var(--odoo-purple);" onclick="processQuickBillEntry(true)">
+                        <i class="fa-solid fa-print"></i> Save & Print Receipt
+                    </button>
+                </div>
+            </div>
+
+            <h3>Recent Quick Bills</h3>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ref Code</th>
+                        <th>Date & Time</th>
+                        <th>Customer</th>
+                        <th>Contact Phone</th>
+                        <th>Note / Description</th>
+                        <th>Payment Mode</th>
+                        <th style="text-align:right;">Amount Settled</th>
+                        <th style="text-align:center;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="quickbills-table-target"></tbody>
+            </table>
+        </section>
+
+        <section class="management-view hidden" id="view-history">
+            <div class="management-header">
+                <div>
+                    <h2>Day Slip & Monthly Ledger Systems</h2>
+                    <p style="color: gray;">Real-time ledger tracking parameters. Click a customer name to inspect and load it into the billing workspace.</p>
+                </div>
+                <div style="display:flex; gap:10px; align-items: center; flex-wrap: wrap;">
+                    <button class="action-btn btn-discard" style="padding:10px 16px;" onclick="purgeEntireDaySlipLedger()"><i class="fa-solid fa-dumpster"></i> Clear Entire Ledger</button>
+                    <input type="month" id="month-slip-picker" style="padding: 8px; border: 1px solid #ccc; border-radius: 4px;" title="Select Month for Monthly Slip">
+                    <button class="btn-pay" style="padding:10px 16px; flex:none; background: var(--odoo-purple);" onclick="executeMonthlySlipPrintPipeline()"><i class="fa-solid fa-calendar-days"></i> Print Monthly Slip</button>
+                    <div style="display:flex; align-items:center; gap:6px; background:#f1f5f9; padding:5px 8px; border-radius:6px; border:1px solid #cbd5e1;">
+                        <input type="date" id="day-ledger-date-picker" style="padding: 6px 8px; border: 1px solid #cbd5e1; border-radius: 4px; font-weight: 600;" title="Select Date for Day-wise Cash / Online Ledger">
+                        <button class="btn-pay" style="padding:8px 14px; flex:none; background: #15803d; font-size:0.95rem;" onclick="executeDateFilteredLedgerPrintPipeline('Cash')"><i class="fa-solid fa-money-bill-wave"></i> Print Day Cash Ledger</button>
+                        <button class="btn-pay" style="padding:8px 14px; flex:none; background: #0369a1; font-size:0.95rem;" onclick="executeDateFilteredLedgerPrintPipeline('Online')"><i class="fa-solid fa-mobile-screen-button"></i> Print Day Online Ledger</button>
+                    </div>
+                    <button class="btn-pay" style="padding:10px 20px; flex:none;" onclick="executeDaySlipPrintPipeline()"><i class="fa-solid fa-print"></i> Print Day Slip</button>
+                </div>
+            </div>
+            
+            <div class="day-slip-metric-bar" style="flex-wrap: wrap;">
+                <div class="metric-card total-sales">
+                    <div class="metric-title">Real Sales (Before Discount)</div>
+                    <div class="metric-value">₹<span id="slip-metric-total">0.00</span></div>
+                </div>
+                <div class="metric-card" style="background: #ecfdf5; border-color: #6ee7b7;">
+                    <div class="metric-title" style="color: #065f46;">Realized Profit (After Discount)</div>
+                    <div class="metric-value" style="color: #047857;">₹<span id="slip-metric-realized">0.00</span></div>
+                    <div style="font-size: 0.78rem; color: #059669; margin-top: 3px; font-weight: 600;">Total Discount Deducted: ₹<span id="slip-metric-postdisc">0.00</span></div>
+                </div>
+                <div class="metric-card total-returns">
+                    <div class="metric-title">Total Goods Returned</div>
+                    <div class="metric-value">₹<span id="slip-metric-returns">0.00</span></div>
+                </div>
+                <div class="metric-card" style="background: #f0fdf4; border-color: #86efac;">
+                    <div class="metric-title" style="color: #166534;">Cash Sales Total</div>
+                    <div class="metric-value" style="color: #15803d;">₹<span id="slip-metric-cash">0.00</span></div>
+                </div>
+                <div class="metric-card" style="background: #f0f9ff; border-color: #7dd3fc;">
+                    <div class="metric-title" style="color: #075985;">Online Sales Total</div>
+                    <div class="metric-value" style="color: #0369a1;">₹<span id="slip-metric-online">0.00</span></div>
+                </div>
+                <div class="metric-card">
+                    <div class="metric-title">Invoices Dispatched</div>
+                    <div class="metric-value"><span id="slip-metric-count">0</span> Orders</div>
+                </div>
+            </div>
+
+            <!-- Day-Wise Sales Breakdown Grid -->
+            <div class="breakdown-section">
+                <div class="breakdown-title">
+                    <i class="fa-solid fa-calendar-day"></i> Day-wise Sales Breakdown
+                </div>
+                <div id="daily-totals-grid" class="breakdown-grid"></div>
+            </div>
+
+            <!-- Month-Wise Sales Breakdown Grid -->
+            <div class="breakdown-section">
+                <div class="breakdown-title">
+                    <i class="fa-solid fa-calendar-days"></i> Month-wise Sales Breakdown
+                </div>
+                <div id="monthly-totals-grid" class="breakdown-grid"></div>
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:15px; gap:10px; flex-wrap:wrap;">
+                <input type="text" id="history-search-input" placeholder="Search ledger by Ref #, customer, or phone..." style="padding:8px 12px; border:1px solid #ccc; border-radius:4px; width:300px;" oninput="debouncedHistorySearch()">
+                <div style="display:flex; align-items:center; gap:8px; font-size:0.85rem; color:#555;">
+                    <span id="history-showing-label"></span>
+                    <button id="history-load-more-btn" class="action-btn hidden" style="padding:6px 12px;" onclick="loadMoreHistoryRows()">Show More</button>
+                </div>
+            </div>
+
+            <table>
+                <thead>
+                    <tr>
+                        <th>Ref Code</th>
+                        <th>Date & Time Stamp</th>
+                        <th>Customer Details</th>
+                        <th>Contact Phone</th>
+                        <th>Payment Mode</th>
+                        <th style="text-align:right;">Actual Received / Bill Amount</th>
+                        <th style="text-align:center; width:130px;">Action</th>
+                    </tr>
+                </thead>
+                <tbody id="history-table-target"></tbody>
+            </table>
+        </section>
+    </main>
+
+    <div class="odoo-modal hidden" id="modal-customer-selection">
+        <div class="modal-content">
+            <div class="modal-header"><span>Link Client Context</span><span style="cursor:pointer" onclick="closeCustomerModal()"><i class="fa-solid fa-times"></i></span></div>
+            <div class="modal-body">
+                <div style="margin-bottom:15px;"><input type="text" id="modal-cust-search" placeholder="Search target user profile..." style="width:100%; padding:8px;" oninput="debouncedModalCustSearch()"></div>
+                <div id="modal-customer-rows-bucket"></div>
+            </div>
+            <div class="modal-footer" style="padding:15px; border-top:1px solid #eee; display:flex; justify-content:flex-end; gap:10px;">
+                <button class="action-btn" onclick="unlinkActiveCustomerFromOrder()" style="background:#fee2e2; color:var(--danger); border-color:#fca5a5;">Unlink Context</button>
+                <button class="action-btn" onclick="closeCustomerModal()">Cancel</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="odoo-modal hidden" id="modal-checkout-validation">
+        <div class="modal-content" style="width:500px;">
+            <div class="modal-header"><span>Final Checkout Ledger Validation</span><span style="cursor:pointer" onclick="closeCheckoutModal()"><i class="fa-solid fa-times"></i></span></div>
+            <div class="modal-body" style="display:flex; flex-direction:column; gap:15px;">
+                <div style="font-size:1.2rem; background:#f8f9fa; padding:15px; border-radius:6px;">
+                    <div style="display:flex; justify-content:space-between; margin-bottom:5px;"><span>Gross Due Balance:</span><span style="font-weight:700; color:var(--odoo-purple);">₹<span id="chk-due">0.00</span></span></div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.9rem; color:gray;"><span>Linked Profile Instance:</span><span id="chk-customer">Walk-In Client</span></div>
+                </div>
+                <div class="form-group">
+                    <label>Mode of Payment</label>
+                    <div class="pay-mode-group">
+                        <button type="button" class="pay-mode-btn active" id="btn-paymode-cash" onclick="selectCheckoutPaymentMode('Cash')">
+                            <i class="fa-solid fa-money-bill-wave"></i> Cash
+                        </button>
+                        <button type="button" class="pay-mode-btn" id="btn-paymode-online" onclick="selectCheckoutPaymentMode('Online')">
+                            <i class="fa-solid fa-mobile-screen-button"></i> Online
+                        </button>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Amount Remitted by Client (₹)</label>
+                    <input type="number" id="chk-tendered" step="0.01" style="font-size:1.4rem; padding:8px; font-weight:700;" oninput="runChangeMathematics()">
+                </div>
+                <div style="font-size:1.5rem; color:var(--odoo-teal); font-weight:700; text-align:right;">Change: ₹<span id="chk-change">0.00</span></div>
+            </div>
+            <div class="modal-footer" style="padding:15px; display:flex; justify-content:flex-end; gap:10px; background:#f8f9fa; border-top:1px solid #eee;">
+                <button class="action-btn" onclick="closeCheckoutModal()">Modify Cart</button>
+                <button class="btn-pay" style="padding:10px 20px; flex:none;" onclick="executeInvoiceGenerationReceiptPipeline()">Authorize & Print Ticket</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="receipt-print-window">
+        <div class="punch-hole"></div>
+        <img id="receipt-logo-watermark" class="receipt-watermark" src="file:///C:/Users/hp/Downloads/Nakhrali%20Logo.jpeg" alt="" onerror="this.style.display='none';" />
+
+        <div class="receipt-content-layer">
+            <div style="text-align:center; font-weight:bold; letter-spacing:1px; margin-bottom:5px; font-size: 14px;">Jai Jinendra</div>
+            <div style="text-align:center; margin-bottom:12px;">
+                <div style="margin-bottom:4px;"><img src="file:///C:/Users/hp/Downloads/Gemini_Generated_Image_9tnx3g9tnx3g9tnx.png" alt="NAKHRALI" style="max-height:48px; max-width:220px; width:auto; height:auto; display:inline-block; object-fit:contain;" /></div>
+                <div style="font-size:11px; color:#222; line-height:1.4; margin-bottom:6px;">
+                    <div>Nakhrali 140/A/2, near IDBI Bank, Sardarpura 1st A Road, Jodhpur.</div>
+                    <div><b>Ph:</b> +91 9024686043</div>
+                </div>
+                <div style="font-size:13px; font-weight:bold; margin-bottom:4px;" id="r-ref-box">Ref: #0000</div>
+                <div style="margin-top:10px; padding: 6px 0; border-top:1px solid #000; border-bottom:1px solid #000; text-align:left; line-height:1.5;">
+                    <div><b>Date:</b> <span id="r-date-top"></span></div>
+                    <div><b>Customer Name:</b> <span id="r-cust-top"></span></div>
+                    <div><b>Contact Phone:</b> <span id="r-phone-top"></span></div>
+                </div>
+            </div>
+            <table style="width:100%; border-collapse:collapse; margin-bottom:15px; margin-top:5px;">
+                <thead>
+                    <tr style="border-bottom:1.5px solid #000;">
+                        <th style="padding:5px 0; background:none; text-align:left; font-weight:700;">Description</th>
+                        <th style="padding:5px 0; background:none; text-align:center; width:15%; font-weight:700;">Qty</th>
+                        <th style="padding:5px 0; background:none; text-align:right; width:20%; font-weight:700;">Rate</th>
+                        <th style="padding:5px 0; background:none; text-align:right; width:25%; font-weight:700;">Amount</th>
+                    </tr>
+                </thead>
+                <tbody id="r-items-box"></tbody>
+            </table>
+            
+            <div style="border-top:1.5px solid #000; padding-top:6px; margin-bottom:8px;" id="r-summary-block"></div>
+            
+            <div style="text-align:left; font-size:13px; margin-bottom:12px;">
+                <b>Mode of Payment:</b> <span id="r-pay-mode">Cash</span>
+            </div>
+
+            <div style="border: 1px solid #000; padding: 10px; text-align:center; margin-top:12px; background-color:rgba(249,249,249,0.85); line-height:1.6;">
+                <div style="font-weight:700; letter-spacing:0.5px; text-transform:uppercase; font-size:12px; margin-bottom:2px;">NO EXCHANGE  NO RETURN  NO GUARNTEE  NO GOODS ON APPROVAL</div>
+                <div style="font-weight:600; color:#333;">Thank you and visit us again</div>
+            </div>
+        </div>
+    </div>
+
+    <div id="dayslip-print-window">
+        <div style="text-align:center; margin-bottom:15px; border-bottom:2px solid #000; padding-bottom:10px;">
+            <h2 id="ds-print-report-title" style="font-size:20px; font-weight:800; text-transform:uppercase;">Day Slip Statement Report</h2>
+            <div id="ds-print-date-label" style="font-weight:bold; font-size:14px; color:#714B67; margin-top:4px; display:none;"></div>
+            <div style="margin-top:5px; color:#555;">Generated On: <span id="ds-print-generation-time"></span></div>
+        </div>
+        
+        <div style="display:flex; justify-content:space-between; background:#f4f4f4; padding:10px; border:1px solid #ccc; margin-bottom:20px;">
+            <div><b>Total Net Revenue:</b> ₹<span id="ds-print-total-sales">0.00</span></div>
+            <div><b>Total Invoices Ingested:</b> <span id="ds-print-invoice-count">0</span> Orders</div>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr style="border-bottom:1.5px solid #000; background:#e5e7eb;">
+                    <th style="padding:6px; font-weight:700; text-align:left;">Ref</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Date & Time Stamp</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Customer Identity</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Contact Phone</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Mode</th>
+                    <th style="padding:6px; font-weight:700; text-align:right;">Settled Amount</th>
+                </tr>
+            </thead>
+            <tbody id="ds-print-table-body"></tbody>
+        </table>
+    </div>
+
+    <!-- ONE MONTH SLIP HIGH DEFINITION PRINTING TEMPLATE -->
+    <div id="monthslip-print-window">
+        <div style="text-align:center; margin-bottom:15px; border-bottom:2px solid #000; padding-bottom:10px;">
+            <h2 style="font-size:20px; font-weight:800; text-transform:uppercase;">Monthly Financial Statement Slip</h2>
+            <div style="font-weight:bold; font-size: 15px; color:var(--odoo-purple); margin-top:4px;" id="ms-print-month-label">Month: General</div>
+            <div style="margin-top:5px; color:#555; font-size:11px;">Generated On: <span id="ms-print-generation-time"></span></div>
+        </div>
+        
+        <div style="display:flex; justify-content:space-between; background:#f4f4f4; padding:10px; border:1px solid #ccc; margin-bottom:20px;">
+            <div><b>Monthly Net Revenue:</b> ₹<span id="ms-print-total-sales">0.00</span></div>
+            <div><b>Total Monthly Orders:</b> <span id="ms-print-invoice-count">0</span> Invoices</div>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr style="border-bottom:1.5px solid #000; background:#e5e7eb;">
+                    <th style="padding:6px; font-weight:700; text-align:left;">Ref</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Date & Time Stamp</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Customer Identity</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Contact Phone</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Mode</th>
+                    <th style="padding:6px; font-weight:700; text-align:right;">Settled Amount</th>
+                </tr>
+            </thead>
+            <tbody id="ms-print-table-body"></tbody>
+        </table>
+    </div>
+
+    <div id="crm-print-window">
+        <div style="text-align:center; margin-bottom:15px; border-bottom:2px solid #000; padding-bottom:10px;">
+            <h2 style="font-size:20px; font-weight:800; text-transform:uppercase;">Client Directory Profile List</h2>
+            <div style="margin-top:5px; color:#555;">Generated On: <span id="crm-print-generation-time"></span></div>
+        </div>
+
+        <table style="width:100%; border-collapse:collapse;">
+            <thead>
+                <tr style="border-bottom:1.5px solid #000; background:#e5e7eb;">
+                    <th style="padding:6px; font-weight:700; text-align:left;">Customer Identity</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Contact Phone</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">Email Address</th>
+                    <th style="padding:6px; font-weight:700; text-align:left;">GSTIN / Identification</th>
+                </tr>
+            </thead>
+            <tbody id="crm-print-table-body"></tbody>
+        </table>
+    </div>
+
+    <script>
+        let catalogTree = JSON.parse(localStorage.getItem('odoo_tree_db')) || (() => {
+            const inventory = [{ id: "bindi-folder", name: "Bindi", type: "category", parentId: "root" }];
+            for (let price = 5; price <= 500; price += 5) {
+                inventory.push({
+                    id: `bindi-${price}`,
+                    name: "Bindi",
+                    type: "product",
+                    price: price,
+                    barcode: `112${String(price).padStart(3, '0')}`,
+                    parentId: "bindi-folder"
+                });
+            }
+            return inventory;
+        })();
+
+        let customersDB = JSON.parse(localStorage.getItem('odoo_cust_db')) || [
+            { id: "c1", name: "Mitchell Admin Corporate Accounts", phone: "+91-99999-00100", email: "mitchell@odoo.example", taxId: "GSTIN-07AAAAA1111A1Z1" },
+            { id: "c2", name: "Deco Addict Furnitures Inc.", phone: "+91-98888-23940", email: "billing@decoaddict.com", taxId: "GSTIN-08BBBBB2222B2Z2" }
+        ];
+
+        let customerOrderHistory = JSON.parse(localStorage.getItem('odoo_history_db')) || [];
+        let legacyCounterMax = parseInt(localStorage.getItem('odoo_counter_max')) || 1;
+
+        let currentActiveFolderContextId = "root";
+        let activeLinkedCustomerNode = null;
+        let posCart = [];
+        let posSelectedCartIndex = null;
+        let inputActiveMode = 'qty';
+        let activeEditingBillTimestamp = null; // Tracks if a historical bill is currently being loaded/edited
+        let selectedCheckoutPaymentMode = 'Cash';
+
+        // Goods Return Staging Basket State
+        let returnStagingBasket = [];
+
+        // Fast O(1) Lookup Indexes & Performance Caches
+        let productByIdMap = new Map();
+        let productByBarcodeMap = new Map();
+        let customerByIdMap = new Map();
+        let historyRenderLimit = 100;
+        let inventoryRenderLimit = 150;
+        let crmRenderLimit = 100;
+        let modalCustRenderLimit = 80;
+        let _catalogSearchTimer = null;
+        let _invSearchTimer = null;
+        let _historySearchTimer = null;
+        let _crmSearchTimer = null;
+        let _modalCustTimer = null;
+
+        const fastDateFmt = new Intl.DateTimeFormat('en-IN', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        const fastTimeFmt = new Intl.DateTimeFormat('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
+        const fastDayKeyFmt = new Intl.DateTimeFormat('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+        const fastMonthKeyFmt = new Intl.DateTimeFormat('default', { month: 'long', year: 'numeric' });
+
+        function rebuildCatalogIndexes() {
+            productByIdMap.clear();
+            productByBarcodeMap.clear();
+            for (let i = 0; i < catalogTree.length; i++) {
+                const node = catalogTree[i];
+                productByIdMap.set(node.id, node);
+                if (node.type === 'product' && node.barcode) {
+                    productByBarcodeMap.set(node.barcode, node);
+                }
+            }
+        }
+
+        function saveCatalogToStorage() {
+            rebuildCatalogIndexes();
+            localStorage.setItem('odoo_tree_db', JSON.stringify(catalogTree));
+        }
+
+        function debouncedCatalogSearch() {
+            clearTimeout(_catalogSearchTimer);
+            _catalogSearchTimer = setTimeout(renderCatalogMatrix, 120);
+        }
+
+        function debouncedInventorySearch() {
+            clearTimeout(_invSearchTimer);
+            inventoryRenderLimit = 150;
+            _invSearchTimer = setTimeout(renderInventoryTable, 150);
+        }
+
+        function debouncedHistorySearch() {
+            clearTimeout(_historySearchTimer);
+            historyRenderLimit = 100;
+            _historySearchTimer = setTimeout(renderDaySlipLedger, 150);
+        }
+
+        function rebuildCustomerIndex() {
+            customerByIdMap.clear();
+            for (let i = 0; i < customersDB.length; i++) {
+                customerByIdMap.set(customersDB[i].id, customersDB[i]);
+            }
+        }
+
+        function saveCustomersToStorage() {
+            rebuildCustomerIndex();
+            localStorage.setItem('odoo_cust_db', JSON.stringify(customersDB));
+        }
+
+        function debouncedCRMSearch() {
+            clearTimeout(_crmSearchTimer);
+            crmRenderLimit = 100;
+            _crmSearchTimer = setTimeout(renderCustomerCRMTable, 120);
+        }
+
+        function loadMoreCRMRows() {
+            crmRenderLimit += 200;
+            renderCustomerCRMTable();
+        }
+
+        function debouncedModalCustSearch() {
+            clearTimeout(_modalCustTimer);
+            modalCustRenderLimit = 80;
+            _modalCustTimer = setTimeout(renderModalCustomerRows, 100);
+        }
+
+        function loadMoreHistoryRows() {
+            historyRenderLimit += 200;
+            renderDaySlipLedger();
+        }
+
+        // Drag and Drop Tracker
+        let draggedNodeId = null;
+
+
+        window.addEventListener('DOMContentLoaded', () => {
+            rebuildCatalogIndexes();
+            rebuildCustomerIndex();
+            renderCatalogMatrix();
+            generateNewTicketReferenceCode();
+
+            const today = new Date();
+            const localY = today.getFullYear();
+            const localM = String(today.getMonth() + 1).padStart(2, '0');
+            const localD = String(today.getDate()).padStart(2, '0');
+            const picker = document.getElementById('month-slip-picker');
+            if (picker) picker.value = `${localY}-${localM}`;
+            const dayPicker = document.getElementById('day-ledger-date-picker');
+            if (dayPicker) dayPicker.value = `${localY}-${localM}-${localD}`;
+            
+            document.getElementById('barcode-scan-catcher').focus();
+        });
+
+        function formatReferenceNumberString(index) {
+            if (isNaN(index)) return index;
+            return '#' + String(index).padStart(4, '0');
+        }
+
+        function generateNewTicketReferenceCode() {
+            document.getElementById('lbl-order-id').value = formatReferenceNumberString(legacyCounterMax);
+        }
+
+        function updateOrderReferenceNumber(timestampId, newRefCode) {
+            const formattedRef = newRefCode.trim().startsWith('#') ? newRefCode.trim() : '#' + newRefCode.trim();
+            const billInstance = customerOrderHistory.find(b => b.timestamp === timestampId);
+            if (billInstance) {
+                billInstance.sequenceIndex = formattedRef;
+                localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+            }
+        }
+
+        function updateOrderPaymentMode(timestampId, newMode) {
+            const billInstance = customerOrderHistory.find(b => b.timestamp === timestampId);
+            if (billInstance) {
+                billInstance.paymentMode = newMode === 'Online' ? 'Online' : 'Cash';
+                localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+                renderDaySlipLedger();
+                renderQuickBillsTable();
+            }
+        }
+
+        function loadHistoricalBillIntoActiveWorkspace(timestampId) {
+            const historicalBill = customerOrderHistory.find(b => b.timestamp === timestampId);
+            if (!historicalBill) return;
+
+            if (posCart.length > 0 && !confirm("Loading this historical bill onto the canvas will override your current unsaved active cart. Proceed?")) {
+                return;
+            }
+
+            activeEditingBillTimestamp = historicalBill.timestamp;
+            selectedCheckoutPaymentMode = historicalBill.paymentMode || 'Cash';
+            document.getElementById('lbl-order-id').value = historicalBill.sequenceIndex;
+
+            posCart = historicalBill.itemsOrdered.map(item => {
+                let liveCatalogProduct = null;
+                if (item.productId && productByIdMap.get(item.productId)) {
+                    liveCatalogProduct = productByIdMap.get(item.productId);
+                } else {
+                    const nameMatches = catalogTree.filter(n => n.type === 'product' && n.name.toLowerCase() === item.name.toLowerCase());
+                    if (nameMatches.length === 1) {
+                        liveCatalogProduct = nameMatches[0];
+                    } else if (nameMatches.length > 1) {
+                        const origItemPrice = item.finalPrice / (1 - ((item.discount || 0) / 100));
+                        liveCatalogProduct = nameMatches.find(n => Math.abs(n.price - origItemPrice) < 0.01) || null;
+                    }
+                }
+                if (!liveCatalogProduct) {
+                    const origItemPrice = item.finalPrice / (1 - ((item.discount || 0) / 100));
+                    liveCatalogProduct = {
+                        id: 'stub-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                        name: item.name,
+                        price: origItemPrice
+                    };
+                }
+                return {
+                    product: liveCatalogProduct,
+                    qty: item.qty,
+                    discount: 0,
+                    overridePrice: null
+                };
+            });
+
+            if (historicalBill.customerId && historicalBill.customerId !== "walk-in") {
+                activeLinkedCustomerNode = customersDB.find(c => c.id === historicalBill.customerId) || {
+                    id: historicalBill.customerId,
+                    name: historicalBill.customerName,
+                    phone: historicalBill.customerPhone
+                };
+                const tag = document.getElementById('customer-active-indicator');
+                tag.innerHTML = `<i class="fa-solid fa-user"></i> Linked Client: <b>${activeLinkedCustomerNode.name}</b>`;
+                tag.classList.remove('hidden');
+            } else {
+                activeLinkedCustomerNode = null;
+                document.getElementById('customer-active-indicator').classList.add('hidden');
+            }
+
+            document.getElementById('sum-global-discount').value = historicalBill.globalDiscountApplied || 0;
+            posSelectedCartIndex = posCart.length > 0 ? 0 : null;
+            
+            switchMainWorkspace('pos');
+            refreshInvoiceDisplayWorkspace();
+        }
+
+        function switchMainWorkspace(viewCode) {
+            document.getElementById('view-pos').classList.toggle('hidden', viewCode !== 'pos');
+            document.getElementById('sidebar-panel').classList.toggle('hidden', viewCode !== 'pos');
+            document.getElementById('view-products').classList.toggle('hidden', viewCode !== 'products');
+            document.getElementById('view-customers').classList.toggle('hidden', viewCode !== 'customers');
+            document.getElementById('view-returns').classList.toggle('hidden', viewCode !== 'returns');
+            document.getElementById('view-quickbill').classList.toggle('hidden', viewCode !== 'quickbill');
+            document.getElementById('view-history').classList.toggle('hidden', viewCode !== 'history');
+            
+            document.getElementById('tab-pos').classList.toggle('active', viewCode === 'pos');
+            document.getElementById('tab-products').classList.toggle('active', viewCode === 'products');
+            document.getElementById('tab-customers').classList.toggle('active', viewCode === 'customers');
+            document.getElementById('tab-returns').classList.toggle('active', viewCode === 'returns');
+            document.getElementById('tab-quickbill').classList.toggle('active', viewCode === 'quickbill');
+            document.getElementById('tab-history').classList.toggle('active', viewCode === 'history');
+
+            if(viewCode === 'products') {
+                requestAnimationFrame(() => {
+                    populateParentDirectoryDropdowns();
+                    renderInventoryTable();
+                });
+            } else if(viewCode === 'customers') {
+                crmRenderLimit = 100;
+                requestAnimationFrame(() => {
+                    renderCustomerCRMTable();
+                });
+            } else if(viewCode === 'history') {
+                renderDaySlipLedger();
+            } else if(viewCode === 'quickbill') {
+                populateQuickBillCustomerSelect();
+                renderQuickBillsTable();
+                setTimeout(() => {
+                    const qbAmtEl = document.getElementById('qb-amount');
+                    if(qbAmtEl) qbAmtEl.focus();
+                }, 50);
+            } else if(viewCode === 'returns') {
+                populateReturnCatalogSelect();
+                renderReturnsTable();
+                setTimeout(() => {
+                    const retBarcodeEl = document.getElementById('ret-barcode-input');
+                    if(retBarcodeEl) retBarcodeEl.focus();
+                }, 50);
+            } else if(viewCode === 'pos') {
+                setTimeout(() => document.getElementById('barcode-scan-catcher').focus(), 50);
+            }
+        }
+
+        function toggleFormFields() {
+            const selectedType = document.getElementById('inv-type').value;
+            document.querySelectorAll('.field-item-only').forEach(elem => {
+                elem.classList.toggle('hidden', selectedType === 'category');
+            });
+        }
+
+        function discardCurrentBillCart() {
+            if(posCart.length === 0 && !activeLinkedCustomerNode && !activeEditingBillTimestamp) return;
+            
+            if(confirm("Are you sure you want to discard this bill and empty the current cart layout selection?")) {
+                posCart = [];
+                posSelectedCartIndex = null;
+                activeLinkedCustomerNode = null;
+                activeEditingBillTimestamp = null;
+                selectedCheckoutPaymentMode = 'Cash';
+                document.getElementById('sum-global-discount').value = 0;
+                document.getElementById('customer-active-indicator').classList.add('hidden');
+                refreshInvoiceDisplayWorkspace();
+                generateNewTicketReferenceCode();
+                document.getElementById('barcode-scan-catcher').focus();
+            }
+        }
+
+        function handleBarcodeScannerPipeline(event) {
+            if (event.key === 'Enter') {
+                const scannedBarcode = event.target.value.trim();
+                if (!scannedBarcode) return;
+
+                const productMatch = productByBarcodeMap.get(scannedBarcode);
+
+                if (productMatch) {
+                    executeCartItemInsertion(productMatch.id);
+                } else {
+                    alert(`No item matched with barcode mapping code: "${scannedBarcode}"`);
+                }
+
+                event.target.value = '';
+            }
+        }
+
+        /* --- Drag and Drop Handlers for Product Grid --- */
+        function handleDragStart(event, nodeId) {
+            draggedNodeId = nodeId;
+            event.dataTransfer.effectAllowed = 'move';
+            event.target.classList.add('dragging');
+        }
+
+        function handleDragEnd(event) {
+            event.target.classList.remove('dragging');
+            draggedNodeId = null;
+        }
+
+        function handleDragOver(event) {
+            event.preventDefault();
+            event.dataTransfer.dropEffect = 'move';
+        }
+
+        function handleDrop(event, targetNodeId) {
+            event.preventDefault();
+            if (!draggedNodeId || draggedNodeId === targetNodeId) return;
+
+            const sourceIdx = catalogTree.findIndex(n => n.id === draggedNodeId);
+            const targetIdx = catalogTree.findIndex(n => n.id === targetNodeId);
+
+            if (sourceIdx !== -1 && targetIdx !== -1) {
+                const [movedNode] = catalogTree.splice(sourceIdx, 1);
+                catalogTree.splice(targetIdx, 0, movedNode);
+
+                saveCatalogToStorage();
+
+                renderCatalogMatrix();
+                renderInventoryTable();
+            }
+        }
+
+        function renderCatalogMatrix() {
+            const grid = document.getElementById('catalog-grid-target');
+            const searchString = document.getElementById('catalog-search').value.toLowerCase().trim();
+            
+            updateBreadcrumbDOM();
+
+            let itemsToDisplay = [];
+            if (searchString.length > 0) {
+                for (let i = 0; i < catalogTree.length; i++) {
+                    const node = catalogTree[i];
+                    if (node.name.toLowerCase().includes(searchString) || (node.barcode && node.barcode.includes(searchString))) {
+                        itemsToDisplay.push(node);
+                        if (itemsToDisplay.length >= 250) break;
+                    }
+                }
+            } else {
+                for (let i = 0; i < catalogTree.length; i++) {
+                    if (catalogTree[i].parentId === currentActiveFolderContextId) {
+                        itemsToDisplay.push(catalogTree[i]);
+                    }
+                }
+            }
+
+            const chunks = new Array(itemsToDisplay.length);
+            for (let i = 0; i < itemsToDisplay.length; i++) {
+                const node = itemsToDisplay[i];
+                const isFolder = node.type === 'category';
+                chunks[i] = `
+                    <div class="grid-node ${isFolder ? 'node-folder' : ''}" 
+                         draggable="true" 
+                         ondragstart="handleDragStart(event, '${node.id}')"
+                         ondragend="handleDragEnd(event)"
+                         ondragover="handleDragOver(event)" 
+                         ondrop="handleDrop(event, '${node.id}')">
+                        <button class="node-delete-btn" onclick="removeInventoryNodeItem('${node.id}'); event.stopPropagation();"><i class="fa-solid fa-trash"></i></button>
+                        <div class="node-click-zone" onclick="${isFolder ? `drillIntoFolderLocation('${node.id}')` : `executeCartItemInsertion('${node.id}')`}">
+                            <div class="node-img"><i class="fa-solid ${isFolder ? 'fa-folder-open' : 'fa-mug-hot'}"></i></div>
+                            <div class="node-details">
+                                <div style="font-weight:600; line-height: 1.1;">${node.name}</div>
+                                ${isFolder ? '<div style="font-size:0.75rem; color:gray;">Directory Folder</div>' : `<div style="background:#e2e8f0; font-weight:700; padding:2px 6px; border-radius:4px; align-self:flex-start; margin-top:4px;">₹${node.price.toFixed(2)}</div>`}
+                            </div>
+                        </div>
+                    </div>`;
+            }
+            grid.innerHTML = chunks.join('');
+        }
+
+        function drillIntoFolderLocation(folderId) {
+            document.getElementById('catalog-search').value = '';
+            currentActiveFolderContextId = folderId;
+            renderCatalogMatrix();
+            document.getElementById('barcode-scan-catcher').focus();
+        }
+
+        function navigateBackToBreadcrumbLevel(targetId) {
+            currentActiveFolderContextId = targetId;
+            renderCatalogMatrix();
+            document.getElementById('barcode-scan-catcher').focus();
+        }
+
+        function updateBreadcrumbDOM() {
+            const targetTrail = document.getElementById('category-breadcrumb-trail');
+            if(currentActiveFolderContextId === 'root') {
+                targetTrail.innerHTML = `<span class="breadcrumb-link" onclick="navigateBackToBreadcrumbLevel('root')">🏢 Root Home Catalog</span>`;
+                return;
+            }
+
+            let internalPathNodes = [];
+            let currentSearchCursor = currentActiveFolderContextId;
+            while(currentSearchCursor !== 'root' && currentSearchCursor !== undefined) {
+                let currentMatch = catalogTree.find(n => n.id === currentSearchCursor);
+                if(currentMatch) {
+                    internalPathNodes.unshift(currentMatch);
+                    currentSearchCursor = currentMatch.parentId;
+                } else break;
+            }
+
+            let breadcrumbHTML = `<span class="breadcrumb-link" onclick="navigateBackToBreadcrumbLevel('root')">Home</span>`;
+            internalPathNodes.forEach((node, idx) => {
+                breadcrumbHTML += ` <i class="fa-solid fa-chevron-right" style="font-size:0.7rem; color:#bbb;"></i> `;
+                breadcrumbHTML += idx === internalPathNodes.length - 1 ? `<span style="font-weight:600; color:#333;">${node.name}</span>` : `<span class="breadcrumb-link" onclick="navigateBackToBreadcrumbLevel('${node.id}')">${node.name}</span>`;
+            });
+            targetTrail.innerHTML = breadcrumbHTML;
+        }
+
+        function executeCartItemInsertion(productId) {
+            const productMatch = productByIdMap.get(productId) || catalogTree.find(n => n.id === productId);
+            const activeLineItemInstance = posCart.find(ln => ln.product.id === productId);
+
+            if(activeLineItemInstance) {
+                activeLineItemInstance.qty += 1;
+                posSelectedCartIndex = posCart.indexOf(activeLineItemInstance);
+            } else {
+                posCart.push({ product: productMatch, qty: 1, discount: 0, overridePrice: null });
+                posSelectedCartIndex = posCart.length - 1;
+            }
+            refreshInvoiceDisplayWorkspace();
+            document.getElementById('barcode-scan-catcher').focus();
+        }
+
+        function dropCartItemViaButton(index, event) {
+            event.stopPropagation();
+            posCart.splice(index, 1);
+            posSelectedCartIndex = posCart.length > 0 ? posCart.length - 1 : null;
+            refreshInvoiceDisplayWorkspace();
+            document.getElementById('barcode-scan-catcher').focus();
+        }
+
+        function handleInlineQtyDirectValueChange(index, value) {
+            let directNum = parseInt(value) || 0;
+            if(directNum < 1) directNum = 1;
+            posCart[index].qty = directNum;
+            refreshInvoiceDisplayWorkspace();
+        }
+
+        let priceChangeConfirmedThisSession = false;
+
+        function confirmPriceChangeOnce() {
+            if (priceChangeConfirmedThisSession) return true;
+            const ok = confirm("Are you sure you want to change the price?");
+            if (ok) {
+                priceChangeConfirmedThisSession = true;
+            }
+            return ok;
+        }
+
+        function changeNumpadMode(targetModeCode) {
+            if (targetModeCode === 'price' && !confirmPriceChangeOnce()) {
+                return;
+            }
+            inputActiveMode = targetModeCode;
+            document.querySelectorAll('.num-key').forEach(k => {
+                if(['mode-qty','mode-disc','mode-price'].includes(k.id)) {
+                    k.classList.toggle('mode-active', k.id === `mode-${targetModeCode}`);
+                }
+            });
+        }
+
+        function pressNum(keyChar) {
+            if(posSelectedCartIndex === null || posCart.length === 0) return;
+            let currentLine = posCart[posSelectedCartIndex];
+
+            if(keyChar === 'backspace') {
+                posCart.splice(posSelectedCartIndex, 1);
+                posSelectedCartIndex = posCart.length > 0 ? posCart.length - 1 : null;
+            } else {
+                if (inputActiveMode === 'price' && !confirmPriceChangeOnce()) return;
+                let inputWorkString = inputActiveMode === 'qty' ? currentLine.qty.toString() : inputActiveMode === 'disc' ? currentLine.discount.toString() : (currentLine.overridePrice !== null ? currentLine.overridePrice : currentLine.product.price).toString();
+                if(inputWorkString === "0") inputWorkString = "";
+                inputWorkString += keyChar;
+
+                let calculatedNumericVal = parseFloat(inputWorkString) || 0;
+                if(inputActiveMode === 'qty') currentLine.qty = parseInt(calculatedNumericVal);
+                if(inputActiveMode === 'disc') currentLine.discount = Math.min(100, Math.max(0, calculatedNumericVal));
+                if(inputActiveMode === 'price') currentLine.overridePrice = calculatedNumericVal;
+            }
+            refreshInvoiceDisplayWorkspace();
+        }
+
+        function selectActiveRowLine(idx) {
+            posSelectedCartIndex = idx;
+            refreshInvoiceDisplayWorkspace();
+        }
+
+        function refreshInvoiceDisplayWorkspace() {
+            const targetContainer = document.getElementById('order-lines-bucket');
+            let grossCalculatedSubtotal = 0;
+            const rows = new Array(posCart.length);
+
+            for (let index = 0; index < posCart.length; index++) {
+                const line = posCart[index];
+                const baseCost = line.overridePrice !== null ? line.overridePrice : line.product.price;
+                const dynamicDiscountFactor = baseCost * (1 - (line.discount / 100));
+                const totalLineYield = dynamicDiscountFactor * line.qty;
+                grossCalculatedSubtotal += totalLineYield;
+
+                rows[index] = `
+                    <div class="order-line ${posSelectedCartIndex === index ? 'selected' : ''}" onclick="selectActiveRowLine(${index})">
+                        <div style="flex: 1;">
+                            <div>${line.product.name}</div>
+                            <div class="order-line-meta">₹${baseCost.toFixed(2)} each ${line.discount > 0 ? `[Disc: ${line.discount}%]` : ''}</div>
+                        </div>
+                        <div style="display: flex; align-items: center; gap: 4px;">
+                            <input type="number" min="1" class="qty-inline-input" value="${line.qty}" 
+                                   onclick="event.stopPropagation();" 
+                                   onchange="handleInlineQtyDirectValueChange(${index}, this.value)">
+                            <div style="font-weight:700; width:90px; text-align:right; margin-right:10px;">₹${totalLineYield.toFixed(2)}</div>
+                            <button class="cart-line-delete-trigger" title="Delete product line" onclick="dropCartItemViaButton(${index}, event)">✕</button>
+                        </div>
+                    </div>`;
+            }
+            targetContainer.innerHTML = rows.join('');
+
+            let globalDiscountPercent = parseFloat(document.getElementById('sum-global-discount').value) || 0;
+            if(globalDiscountPercent < 0) globalDiscountPercent = 0;
+            if(globalDiscountPercent > 100) globalDiscountPercent = 100;
+
+            let compoundDiscountReduction = grossCalculatedSubtotal * (globalDiscountPercent / 100);
+            let finalPostDiscountGrandTotal = grossCalculatedSubtotal - compoundDiscountReduction;
+
+            document.getElementById('sum-subtotal').innerText = grossCalculatedSubtotal.toFixed(2);
+            document.getElementById('sum-grand').innerText = finalPostDiscountGrandTotal.toFixed(2);
+        }
+
+        function renderInventoryTable() {
+            const tbody = document.getElementById('inventory-table-target');
+            if (!tbody) return;
+            const searchEl = document.getElementById('inv-table-search');
+            const query = searchEl ? searchEl.value.toLowerCase().trim() : '';
+
+            const folders = catalogTree.filter(n => n.type === 'category');
+            const filtered = query
+                ? catalogTree.filter(n => n.name.toLowerCase().includes(query) || (n.barcode && n.barcode.toLowerCase().includes(query)))
+                : catalogTree;
+
+            const badge = document.getElementById('inv-count-badge');
+            const slice = filtered.slice(0, inventoryRenderLimit);
+            if (badge) {
+                badge.innerText = filtered.length > slice.length
+                    ? `Showing ${slice.length} of ${filtered.length} items (use search to filter)`
+                    : `${filtered.length} items`;
+            }
+
+            const rows = new Array(slice.length);
+            for (let i = 0; i < slice.length; i++) {
+                const node = slice[i];
+                let optionsHtml = `<option value="root" ${node.parentId === 'root' ? 'selected' : ''}>Root Catalog</option>`;
+                for (let f = 0; f < folders.length; f++) {
+                    const folder = folders[f];
+                    if (folder.id !== node.id) {
+                        optionsHtml += `<option value="${folder.id}" ${node.parentId === folder.id ? 'selected' : ''}>Folder: ${folder.name}</option>`;
+                    }
+                }
+
+                rows[i] = `
+                    <tr>
+                        <td><input type="text" class="table-input" value="${node.name}" onchange="updateInventoryValue('${node.id}', 'name', this.value)"></td>
+                        <td><span style="font-size:0.85rem;"><i class="fa-solid ${node.type === 'category' ? 'fa-folder' : 'fa-file'}"></i> ${node.type.toUpperCase()}</span></td>
+                        <td>${node.type === 'product' ? `<input type="number" step="0.01" class="table-input" value="${node.price}" onchange="updateInventoryValue('${node.id}', 'price', this.value)">` : 'N/A'}</td>
+                        <td>${node.type === 'product' ? `<input type="text" class="table-input" value="${node.barcode || ''}" onchange="updateInventoryValue('${node.id}', 'barcode', this.value)">` : 'N/A'}</td>
+                        <td><select class="table-input" onchange="updateInventoryValue('${node.id}', 'parentId', this.value)">${optionsHtml}</select></td>
+                        <td><button class="action-btn" style="padding:4px 8px; background:#fee2e2; color:var(--danger);" onclick="removeInventoryNodeItem('${node.id}')">Delete</button></td>
+                    </tr>`;
+            }
+            tbody.innerHTML = rows.join('');
+        }
+
+        function updateInventoryValue(id, property, value) {
+            let item = catalogTree.find(n => n.id === id);
+            if(item) {
+                if (property === 'price') {
+                    if (!confirmPriceChangeOnce()) {
+                        renderInventoryTable();
+                        return;
+                    }
+                    item.price = parseFloat(value) || 0;
+                } else {
+                    item[property] = value;
+                }
+                saveCatalogToStorage();
+                renderCatalogMatrix();
+                populateParentDirectoryDropdowns();
+                populateReturnCatalogSelect();
+            }
+        }
+
+        function commitNewInventoryNode() {
+            const type = document.getElementById('inv-type').value;
+            const name = document.getElementById('inv-name').value.trim();
+            const price = parseFloat(document.getElementById('inv-price').value) || 0;
+            const barcode = document.getElementById('inv-barcode').value.trim();
+            const parentId = document.getElementById('inv-parent-id').value;
+
+            if(!name) return alert("Asset label required.");
+
+            catalogTree.push({ id: 'node-' + Date.now(), name, type, price: type === 'product' ? price : undefined, barcode: type === 'product' ? barcode : undefined, parentId });
+            saveCatalogToStorage();
+            
+            document.getElementById('inv-name').value = '';
+            document.getElementById('inv-price').value = '0.00';
+            document.getElementById('inv-barcode').value = '';
+
+            populateParentDirectoryDropdowns();
+            renderInventoryTable();
+            renderCatalogMatrix();
+            populateReturnCatalogSelect();
+        }
+
+        function removeInventoryNodeItem(id) {
+            catalogTree = catalogTree.filter(node => node.id !== id);
+            saveCatalogToStorage();
+            populateParentDirectoryDropdowns();
+            renderInventoryTable();
+            renderCatalogMatrix();
+            populateReturnCatalogSelect();
+        }
+
+        function populateParentDirectoryDropdowns() {
+            const dropdown = document.getElementById('inv-parent-id');
+            dropdown.innerHTML = `<option value="root">Base Catalog Root</option>`;
+            catalogTree.filter(n => n.type === 'category').forEach(folder => {
+                dropdown.innerHTML += `<option value="${folder.id}">Folder: ${folder.name}</option>`;
+            });
+        }
+
+        function escapeAttr(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .replace(/&/g, '&amp;')
+                .replace(/"/g, '&quot;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+        }
+
+        function renderCustomerCRMTable() {
+            const tbody = document.getElementById('crm-table-target');
+            if (!tbody) return;
+
+            const searchEl = document.getElementById('crm-table-search');
+            const query = searchEl ? searchEl.value.toLowerCase().trim() : '';
+
+            const filtered = [];
+            for (let i = 0; i < customersDB.length; i++) {
+                const c = customersDB[i];
+                if (!query ||
+                    (c.name && c.name.toLowerCase().includes(query)) ||
+                    (c.phone && c.phone.toLowerCase().includes(query)) ||
+                    (c.email && c.email.toLowerCase().includes(query)) ||
+                    (c.taxId && c.taxId.toLowerCase().includes(query))) {
+                    filtered.push(c);
+                }
+            }
+
+            const slice = filtered.slice(0, crmRenderLimit);
+            const rows = new Array(slice.length);
+
+            for (let i = 0; i < slice.length; i++) {
+                const c = slice[i];
+                const safeId = escapeAttr(c.id);
+                rows[i] = `
+                    <tr>
+                        <td><input type="text" class="table-input" value="${escapeAttr(c.name)}" onchange="updateCustomerValue('${safeId}', 'name', this.value)"></td>
+                        <td><input type="text" class="table-input" value="${escapeAttr(c.phone)}" onchange="updateCustomerValue('${safeId}', 'phone', this.value)"></td>
+                        <td><input type="text" class="table-input" value="${escapeAttr(c.email)}" onchange="updateCustomerValue('${safeId}', 'email', this.value)"></td>
+                        <td><input type="text" class="table-input" value="${escapeAttr(c.taxId)}" onchange="updateCustomerValue('${safeId}', 'taxId', this.value)"></td>
+                        <td><button class="action-btn" style="padding:4px 8px; background:#fee2e2; color:var(--danger);" onclick="deleteCustomerProfile('${safeId}')">Purge</button></td>
+                    </tr>`;
+            }
+
+            tbody.innerHTML = rows.length > 0
+                ? rows.join('')
+                : '<tr><td colspan="5" style="text-align:center; padding:15px; color:gray;">No matching client records found.</td></tr>';
+
+            const badge = document.getElementById('crm-count-badge');
+            if (badge) badge.innerText = `${filtered.length} clients`;
+
+            const showingLbl = document.getElementById('crm-showing-label');
+            const loadMoreBtn = document.getElementById('crm-load-more-btn');
+            if (showingLbl) {
+                showingLbl.innerText = filtered.length > 0 ? `Showing ${slice.length} of ${filtered.length} clients` : '0 clients';
+            }
+            if (loadMoreBtn) {
+                loadMoreBtn.classList.toggle('hidden', slice.length >= filtered.length);
+            }
+        }
+
+        function updateCustomerValue(id, property, value) {
+            let customer = customerByIdMap.get(id) || customersDB.find(c => c.id === id);
+            if(customer) {
+                customer[property] = value;
+                localStorage.setItem('odoo_cust_db', JSON.stringify(customersDB));
+            }
+        }
+
+        function createNewCustomerProfile() {
+            const name = document.getElementById('cust-form-name').value.trim();
+            const phone = document.getElementById('cust-form-phone').value.trim();
+            const email = document.getElementById('cust-form-email').value.trim();
+            const taxId = document.getElementById('cust-form-taxid').value.trim();
+
+            if(!name) return alert("Customer Name parameter needed.");
+
+            customersDB.push({ id: 'cust-' + Date.now(), name, phone, email, taxId });
+            saveCustomersToStorage();
+
+            document.getElementById('cust-form-name').value = '';
+            document.getElementById('cust-form-phone').value = '';
+            document.getElementById('cust-form-email').value = '';
+            document.getElementById('cust-form-taxid').value = '';
+            renderCustomerCRMTable();
+        }
+
+        function deleteCustomerProfile(id) {
+            customersDB = customersDB.filter(c => c.id !== id);
+            saveCustomersToStorage();
+            renderCustomerCRMTable();
+        }
+
+        function executeCRMPrintPipeline() {
+            const rows = new Array(customersDB.length);
+            const timestampNow = new Date().toLocaleString();
+            
+            document.getElementById('crm-print-generation-time').innerText = timestampNow;
+
+            for (let i = 0; i < customersDB.length; i++) {
+                const c = customersDB[i];
+                rows[i] = `
+                    <tr style="border-bottom: 1px solid #ddd;">
+                        <td style="padding: 6px; font-weight:bold;">${escapeAttr(c.name)}</td>
+                        <td style="padding: 6px;">${escapeAttr(c.phone) || 'N/A'}</td>
+                        <td style="padding: 6px;">${escapeAttr(c.email) || 'N/A'}</td>
+                        <td style="padding: 6px;">${escapeAttr(c.taxId) || 'N/A'}</td>
+                    </tr>`;
+            }
+
+            document.getElementById('crm-print-table-body').innerHTML = rows.length > 0
+                ? rows.join('')
+                : '<tr><td colspan="4" style="text-align:center; padding:10px; color:gray;">No customer profiles registered.</td></tr>';
+
+            document.body.classList.add('print-active-crm');
+            window.print();
+            document.body.classList.remove('print-active-crm');
+        }
+
+        /* --- Goods Return System Handling --- */
+        function handleReturnBarcodeScan(event) {
+            if (event.key === 'Enter') {
+                const scannedBarcode = event.target.value.trim();
+                if (!scannedBarcode) return;
+
+                const productMatch = productByBarcodeMap.get(scannedBarcode);
+
+                if (productMatch) {
+                    document.getElementById('ret-catalog-select').value = productMatch.id;
+                    document.getElementById('ret-item-name').value = `${productMatch.name} (Price: ${productMatch.price})`;
+                    document.getElementById('ret-item-qty').value = 1;
+                    recalculateReturnItemAmount();
+                } else {
+                    alert(`No item matched with barcode mapping code: "${scannedBarcode}"`);
+                }
+
+                event.target.value = '';
+            }
+        }
+
+        function populateReturnCatalogSelect() {
+            const select = document.getElementById('ret-catalog-select');
+            if(!select) return;
+            const opts = [`<option value="">-- Choose from Catalog or enter custom --</option>`];
+            for (let i = 0; i < catalogTree.length; i++) {
+                const prod = catalogTree[i];
+                if (prod.type === 'product') {
+                    opts.push(`<option value="${prod.id}">${prod.name} (₹${prod.price.toFixed(2)})</option>`);
+                }
+            }
+            select.innerHTML = opts.join('');
+        }
+
+        function populateReturnItemFromCatalog() {
+            const prodId = document.getElementById('ret-catalog-select').value;
+            if(!prodId) return;
+            const prod = catalogTree.find(n => n.id === prodId);
+            if(prod) {
+                document.getElementById('ret-item-name').value = `${prod.name} (Price: ${prod.price})`;
+                document.getElementById('ret-item-qty').value = 1;
+                recalculateReturnItemAmount();
+            }
+        }
+
+        function recalculateReturnItemAmount() {
+            const prodId = document.getElementById('ret-catalog-select').value;
+            const qty = parseInt(document.getElementById('ret-item-qty').value) || 1;
+            if(prodId) {
+                const prod = catalogTree.find(n => n.id === prodId);
+                if(prod) {
+                    document.getElementById('ret-item-amount').value = (prod.price * qty).toFixed(2);
+                }
+            }
+        }
+
+        function addItemToReturnStagingBasket() {
+            const name = document.getElementById('ret-item-name').value.trim();
+            const qty = parseInt(document.getElementById('ret-item-qty').value) || 1;
+            const refundVal = parseFloat(document.getElementById('ret-item-amount').value) || 0;
+
+            if (!name) return alert("Please enter or select an item name.");
+            if (refundVal <= 0) return alert("Please enter a valid refund amount.");
+
+            returnStagingBasket.push({
+                name: name,
+                qty: qty,
+                amount: refundVal
+            });
+
+            document.getElementById('ret-item-name').value = '';
+            document.getElementById('ret-item-qty').value = '1';
+            document.getElementById('ret-item-amount').value = '';
+            document.getElementById('ret-catalog-select').value = '';
+
+            renderReturnStagingBasket();
+        }
+
+        function removeStagedReturnItem(index) {
+            returnStagingBasket.splice(index, 1);
+            renderReturnStagingBasket();
+        }
+
+        function renderReturnStagingBasket() {
+            const tbody = document.getElementById('ret-basket-table-body');
+            const totalEl = document.getElementById('ret-basket-total');
+            if(!tbody || !totalEl) return;
+
+            tbody.innerHTML = '';
+            let sumTotal = 0;
+
+            if(returnStagingBasket.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="4" style="text-align:center; color:gray; padding:10px;">No items added to return list yet.</td></tr>';
+                totalEl.innerText = "0.00";
+                return;
+            }
+
+            returnStagingBasket.forEach((item, index) => {
+                sumTotal += item.amount;
+                tbody.innerHTML += `
+                    <tr>
+                        <td><b>${item.name}</b></td>
+                        <td style="text-align:center;">${item.qty}</td>
+                        <td style="text-align:right; font-weight:700; color:var(--danger);">₹${item.amount.toFixed(2)}</td>
+                        <td style="text-align:center;">
+                            <button class="cart-line-delete-trigger" onclick="removeStagedReturnItem(${index})" title="Remove item">✕</button>
+                        </td>
+                    </tr>
+                `;
+            });
+
+            totalEl.innerText = sumTotal.toFixed(2);
+        }
+
+        function processGoodsReturnEntry() {
+            let refundVal = 0;
+            let itemsOrderedList = [];
+
+            if (returnStagingBasket.length > 0) {
+                returnStagingBasket.forEach(itm => {
+                    refundVal += itm.amount;
+                    itemsOrderedList.push({
+                        name: `[RETURN] ${itm.name}`,
+                        qty: itm.qty,
+                        discount: 0,
+                        finalPrice: -itm.amount,
+                        totalValue: -itm.amount
+                    });
+                });
+            } else {
+                const name = document.getElementById('ret-item-name').value.trim();
+                const qty = parseInt(document.getElementById('ret-item-qty').value) || 1;
+                const singleRefundVal = parseFloat(document.getElementById('ret-item-amount').value) || 0;
+
+                if (!name) return alert("Please add at least one item to the return list or fill in the item field.");
+                if (singleRefundVal <= 0) return alert("Please enter a valid refund amount.");
+
+                refundVal = singleRefundVal;
+                itemsOrderedList.push({
+                    name: `[RETURN] ${name}`,
+                    qty: qty,
+                    discount: 0,
+                    finalPrice: -singleRefundVal,
+                    totalValue: -singleRefundVal
+                });
+            }
+
+            const custName = document.getElementById('ret-cust-name').value.trim() || 'Walk-in Customer';
+            const reason = document.getElementById('ret-reason').value.trim() || 'Customer Return';
+            const returnRef = `#RET-${String(Math.floor(1000 + Math.random() * 9000))}`;
+            const timestamp = new Date().toISOString();
+
+            const returnEntry = {
+                sequenceIndex: returnRef,
+                timestamp: timestamp,
+                isReturn: true,
+                customerId: "return-client",
+                customerName: custName,
+                customerPhone: "N/A",
+                paymentMode: "Cash",
+                netTotalPaid: -refundVal, // Deduction from net total
+                reason: reason,
+                globalDiscountApplied: 0,
+                itemsOrdered: itemsOrderedList
+            };
+
+            customerOrderHistory.push(returnEntry);
+            localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+
+            returnStagingBasket = [];
+            renderReturnStagingBasket();
+
+            document.getElementById('ret-item-name').value = '';
+            document.getElementById('ret-item-qty').value = '1';
+            document.getElementById('ret-item-amount').value = '';
+            document.getElementById('ret-cust-name').value = '';
+            document.getElementById('ret-reason').value = '';
+            document.getElementById('ret-catalog-select').value = '';
+
+            renderReturnsTable();
+            renderDaySlipLedger();
+            alert(`Goods Return recorded successfully! ₹${refundVal.toFixed(2)} deducted from gross sales.`);
+        }
+
+        function renderReturnsTable() {
+            const tbody = document.getElementById('returns-table-target');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            const returnRecords = customerOrderHistory.filter(b => b.isReturn);
+
+            if (returnRecords.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:15px; color:gray;">No goods return records logged yet.</td></tr>';
+                return;
+            }
+
+            returnRecords.slice().reverse().forEach(ret => {
+                let d = new Date(ret.timestamp);
+                let formattedTimeStr = "N/A";
+                try {
+                    formattedTimeStr = d.toLocaleDateString() + ' @ ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                } catch(e){}
+
+                let itemsSummaryStr = ret.itemsOrdered ? ret.itemsOrdered.map(i => `<b>${i.name}</b> (Qty: ${i.qty})`).join(', ') : 'Item';
+                let refundAmt = Math.abs(ret.netTotalPaid);
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight:700; color:var(--danger);">${ret.sequenceIndex}</td>
+                        <td style="font-weight:600; color:#444;">${formattedTimeStr}</td>
+                        <td>${ret.customerName}</td>
+                        <td>${itemsSummaryStr}</td>
+                        <td><span style="font-size:0.85rem; background:#fee2e2; color:var(--danger); padding:2px 6px; border-radius:4px;">${ret.reason || 'Return'}</span></td>
+                        <td style="text-align:right; font-weight:700; color:var(--danger);">-₹${refundAmt.toFixed(2)}</td>
+                        <td style="text-align:center;">
+                            <button class="action-btn" style="padding:2px 8px; color:var(--danger); background:#fee2e2; border:1px solid #fca5a5;" 
+                                    onclick="purgeSingleSpecificBill('${ret.timestamp}')" title="Delete Return Record">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        /* --- Quick Bill System Handling --- */
+        function populateQuickBillCustomerSelect() {
+            const select = document.getElementById('qb-customer-select');
+            if (!select) return;
+            const currentVal = select.value;
+            const opts = new Array(customersDB.length + 1);
+            opts[0] = `<option value="">-- Walk-in / Custom Customer --</option>`;
+            for (let i = 0; i < customersDB.length; i++) {
+                const cust = customersDB[i];
+                opts[i + 1] = `<option value="${escapeAttr(cust.id)}">${escapeAttr(cust.name)} ${cust.phone ? `(${escapeAttr(cust.phone)})` : ''}</option>`;
+            }
+            select.innerHTML = opts.join('');
+            select.value = currentVal;
+        }
+
+        function handleQuickBillCustomerSelect() {
+            const custId = document.getElementById('qb-customer-select').value;
+            if (!custId) {
+                document.getElementById('qb-cust-name').value = '';
+                document.getElementById('qb-cust-phone').value = '';
+                return;
+            }
+            const cust = customersDB.find(c => c.id === custId);
+            if (cust) {
+                document.getElementById('qb-cust-name').value = cust.name || '';
+                document.getElementById('qb-cust-phone').value = cust.phone || '';
+            }
+        }
+
+        function processQuickBillEntry(shouldPrint) {
+            const amount = parseFloat(document.getElementById('qb-amount').value);
+            if (isNaN(amount) || amount <= 0) {
+                return alert("Please enter a valid bill amount greater than 0.");
+            }
+
+            const paymentMode = document.getElementById('qb-payment-mode').value || 'Cash';
+            const selectedCustId = document.getElementById('qb-customer-select').value;
+            const custName = document.getElementById('qb-cust-name').value.trim() || 'Walk-in Customer';
+            const custPhone = document.getElementById('qb-cust-phone').value.trim() || 'N/A';
+            const note = document.getElementById('qb-note').value.trim() || 'Quick Bill';
+
+            const assignedSequenceNum = formatReferenceNumberString(legacyCounterMax);
+            legacyCounterMax++;
+
+            const timestamp = new Date().toISOString();
+            const quickBillEntry = {
+                sequenceIndex: assignedSequenceNum,
+                timestamp: timestamp,
+                isQuickBill: true,
+                customerId: selectedCustId || "walk-in",
+                customerName: custName,
+                customerPhone: custPhone,
+                paymentMode: paymentMode,
+                originalBilledAmount: amount,
+                netTotalPaid: amount,
+                postBillDiscountAmount: 0,
+                postBillDiscountPercent: 0,
+                globalDiscountApplied: 0,
+                itemsOrdered: [{
+                    name: note,
+                    qty: 1,
+                    discount: 0,
+                    finalPrice: amount,
+                    totalValue: amount
+                }]
+            };
+
+            customerOrderHistory.push(quickBillEntry);
+            localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+            localStorage.setItem('odoo_counter_max', legacyCounterMax);
+
+            if (shouldPrint) {
+                printSpecificReceiptFromRecord(quickBillEntry);
+            }
+
+            document.getElementById('qb-amount').value = '';
+            document.getElementById('qb-payment-mode').value = 'Cash';
+            document.getElementById('qb-customer-select').value = '';
+            document.getElementById('qb-cust-name').value = '';
+            document.getElementById('qb-cust-phone').value = '';
+            document.getElementById('qb-note').value = '';
+
+            generateNewTicketReferenceCode();
+            renderQuickBillsTable();
+            renderDaySlipLedger();
+
+            if (!shouldPrint) {
+                alert(`Quick Bill ${assignedSequenceNum} (${paymentMode}) for ₹${amount.toFixed(2)} saved to Day Slip!`);
+            }
+            document.getElementById('qb-amount').focus();
+        }
+
+        function printSpecificReceiptFromRecord(billRecord) {
+            const d = new Date(billRecord.timestamp);
+            document.getElementById('r-date-top').innerText = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+            document.getElementById('r-cust-top').innerText = billRecord.customerName || "Walk-in Customer";
+            document.getElementById('r-phone-top').innerText = billRecord.customerPhone || "N/A";
+            document.getElementById('r-ref-box').innerText = `Ref: ${billRecord.sequenceIndex}`;
+            document.getElementById('r-pay-mode').innerText = billRecord.paymentMode || 'Cash';
+
+            let itemsHtml = '';
+            (billRecord.itemsOrdered || []).forEach(itm => {
+                itemsHtml += `
+                    <tr style="border-bottom: 1px dashed #ccc;">
+                        <td style="padding: 6px 0;">${itm.name}</td>
+                        <td style="padding: 6px 0; text-align: center;">${itm.qty}</td>
+                        <td style="padding: 6px 0; text-align: right;">₹${itm.finalPrice.toFixed(2)}</td>
+                        <td style="padding: 6px 0; text-align: right; font-weight: 600;">₹${itm.totalValue.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById('r-items-box').innerHTML = itemsHtml;
+
+            let itemsSubtotal = (billRecord.itemsOrdered || []).reduce((acc, itm) => acc + (itm.totalValue || 0), 0);
+            let origTotal = billRecord.originalBilledAmount !== undefined ? billRecord.originalBilledAmount : itemsSubtotal;
+            let totalDiscountDeducted = Math.max(0, itemsSubtotal - billRecord.netTotalPaid);
+            let summaryHtml = '';
+            if (totalDiscountDeducted > 0.005) {
+                let effectivePct = itemsSubtotal > 0 ? ((totalDiscountDeducted / itemsSubtotal) * 100).toFixed(1) : '0';
+                summaryHtml += `
+                    <div style="display:flex; justify-content:space-between; font-size: 13px;">
+                        <span>Subtotal:</span>
+                        <span>₹${itemsSubtotal.toFixed(2)}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size: 13px; color:#b91c1c;">
+                        <span>Discount (${effectivePct}%):</span>
+                        <span>-₹${totalDiscountDeducted.toFixed(2)}</span>
+                    </div>
+                `;
+            }
+            summaryHtml += `
+                <div style="display:flex; justify-content:space-between; font-weight:bold; font-size: 16px; margin-top:4px;">
+                    <span>TOTAL DUE:</span>
+                    <span>₹${billRecord.netTotalPaid.toFixed(2)}</span>
+                </div>
+            `;
+            document.getElementById('r-summary-block').innerHTML = summaryHtml;
+
+            document.body.classList.add('print-active-receipt');
+            window.print();
+            document.body.classList.remove('print-active-receipt');
+        }
+
+        function renderQuickBillsTable() {
+            const tbody = document.getElementById('quickbills-table-target');
+            if (!tbody) return;
+            tbody.innerHTML = '';
+
+            const quickRecords = customerOrderHistory.filter(b => b.isQuickBill);
+
+            if (quickRecords.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="8" style="text-align:center; padding:15px; color:gray;">No quick bills recorded yet.</td></tr>';
+                return;
+            }
+
+            quickRecords.slice().reverse().forEach(qb => {
+                let d = new Date(qb.timestamp);
+                let formattedTimeStr = "N/A";
+                try {
+                    formattedTimeStr = d.toLocaleDateString() + ' @ ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                } catch(e){}
+
+                let noteStr = (qb.itemsOrdered && qb.itemsOrdered.length > 0) ? qb.itemsOrdered[0].name : 'Quick Bill';
+                let modeVal = qb.paymentMode || 'Cash';
+
+                tbody.innerHTML += `
+                    <tr>
+                        <td style="font-weight:700; color:var(--odoo-teal);">${qb.sequenceIndex}</td>
+                        <td style="font-weight:600; color:#444;">${formattedTimeStr}</td>
+                        <td><b>${qb.customerName}</b></td>
+                        <td><span style="font-family:monospace;">${qb.customerPhone}</span></td>
+                        <td>${noteStr}</td>
+                        <td><span style="font-weight:700; padding:2px 8px; border-radius:4px; font-size:0.82rem; background:${modeVal === 'Online' ? '#e0f2fe' : '#dcfce7'}; color:${modeVal === 'Online' ? '#0369a1' : '#15803d'};">${modeVal}</span></td>
+                        <td style="text-align:right; font-weight:700; color:var(--odoo-purple);">₹${qb.netTotalPaid.toFixed(2)}</td>
+                        <td style="text-align:center;">
+                            <button class="action-btn" style="padding:2px 8px; color:var(--odoo-purple); background:#f3e8ff; border:1px solid #d8b4fe; margin-right:4px;" 
+                                    onclick="reprintQuickBillByTimestamp('${qb.timestamp}')" title="Print Receipt">
+                                <i class="fa-solid fa-print"></i>
+                            </button>
+                            <button class="action-btn" style="padding:2px 8px; color:var(--danger); background:#fee2e2; border:1px solid #fca5a5;" 
+                                    onclick="purgeSingleSpecificBill('${qb.timestamp}')" title="Delete Quick Bill">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        function reprintQuickBillByTimestamp(timestampId) {
+            const bill = customerOrderHistory.find(b => b.timestamp === timestampId);
+            if (bill) printSpecificReceiptFromRecord(bill);
+        }
+
+        function updatePostBillActualAmount(timestampId, rawValue) {
+            const billInstance = customerOrderHistory.find(b => b.timestamp === timestampId);
+            if (!billInstance || billInstance.isReturn) return;
+
+            // Preserve original billed amount before any post-bill discount
+            if (billInstance.originalBilledAmount === undefined) {
+                billInstance.originalBilledAmount = billInstance.netTotalPaid;
+            }
+
+            const trimmed = String(rawValue).trim();
+            if (trimmed === '') {
+                // Reset to original billed amount if cleared
+                billInstance.netTotalPaid = billInstance.originalBilledAmount;
+                billInstance.postBillDiscountAmount = 0;
+                billInstance.postBillDiscountPercent = 0;
+            } else {
+                const actualPaid = parseFloat(trimmed);
+                if (isNaN(actualPaid) || actualPaid < 0) {
+                    alert("Please enter a valid positive amount.");
+                    renderDaySlipLedger();
+                    return;
+                }
+                const orig = billInstance.originalBilledAmount;
+                const deducted = Math.max(0, orig - actualPaid);
+                const discPct = orig > 0 ? (deducted / orig) * 100 : 0;
+
+                billInstance.netTotalPaid = actualPaid;
+                billInstance.postBillDiscountAmount = deducted;
+                billInstance.postBillDiscountPercent = discPct;
+            }
+
+            localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+            renderDaySlipLedger();
+            renderQuickBillsTable();
+        }
+
+        function reprintLedgerBillByTimestamp(timestampId) {
+            const bill = customerOrderHistory.find(b => b.timestamp === timestampId);
+            if (bill) printSpecificReceiptFromRecord(bill);
+        }
+
+        function renderDaySlipLedger() {
+            const tbody = document.getElementById('history-table-target');
+            if (!tbody) return;
+
+            const searchInput = document.getElementById('history-search-input');
+            const filterQuery = searchInput ? searchInput.value.toLowerCase().trim() : '';
+
+            let aggregateSalesSum = 0;
+            let realizedProfitSum = 0;
+            let totalPostBillDiscountSum = 0;
+            let totalReturnDeductionSum = 0;
+            let cashTotalSum = 0;
+            let onlineTotalSum = 0;
+            let counterTickets = customerOrderHistory.length;
+            let monthlyMap = {};
+            let dailyMap = {};
+            let tableRows = [];
+            let matchedCount = 0;
+
+            for (let i = customerOrderHistory.length - 1; i >= 0; i--) {
+                let billInstance = customerOrderHistory[i];
+                let itemsPreDiscSum = (billInstance.itemsOrdered || []).reduce((acc, itm) => acc + (itm.totalValue || 0), 0);
+                let billBeforeDiscount = billInstance.isReturn
+                    ? billInstance.netTotalPaid
+                    : (billInstance.originalBilledAmount !== undefined
+                        ? Math.max(billInstance.originalBilledAmount, itemsPreDiscSum)
+                        : (itemsPreDiscSum > 0 ? itemsPreDiscSum : billInstance.netTotalPaid));
+
+                aggregateSalesSum += billBeforeDiscount;
+                realizedProfitSum += billInstance.netTotalPaid;
+
+                if (!billInstance.isReturn) {
+                    totalPostBillDiscountSum += Math.max(0, billBeforeDiscount - billInstance.netTotalPaid);
+                }
+
+                if (billInstance.isReturn) {
+                    totalReturnDeductionSum += Math.abs(billInstance.netTotalPaid);
+                    if ((billInstance.paymentMode || 'Cash') === 'Online') {
+                        onlineTotalSum += billInstance.netTotalPaid;
+                    } else {
+                        cashTotalSum += billInstance.netTotalPaid;
+                    }
+                } else {
+                    if ((billInstance.paymentMode || 'Cash') === 'Online') {
+                        onlineTotalSum += billInstance.netTotalPaid;
+                    } else {
+                        cashTotalSum += billInstance.netTotalPaid;
+                    }
+                }
+
+                let d = new Date(billInstance.timestamp);
+                const validDate = !isNaN(d);
+                if (validDate) {
+                    let monthKey = fastMonthKeyFmt.format(d);
+                    if (!monthlyMap[monthKey]) {
+                        monthlyMap[monthKey] = { total: 0, count: 0 };
+                    }
+                    monthlyMap[monthKey].total += billInstance.netTotalPaid;
+                    monthlyMap[monthKey].count += 1;
+
+                    let dayKey = fastDayKeyFmt.format(d);
+                    if (!dailyMap[dayKey]) {
+                        dailyMap[dayKey] = { total: 0, count: 0 };
+                    }
+                    dailyMap[dayKey].total += billInstance.netTotalPaid;
+                    dailyMap[dayKey].count += 1;
+                }
+
+                if (filterQuery) {
+                    const matchRef = (billInstance.sequenceIndex || '').toLowerCase().includes(filterQuery);
+                    const matchName = (billInstance.customerName || '').toLowerCase().includes(filterQuery);
+                    const matchPhone = (billInstance.customerPhone || '').toLowerCase().includes(filterQuery);
+                    const matchMode = (billInstance.paymentMode || 'Cash').toLowerCase().includes(filterQuery);
+                    if (!matchRef && !matchName && !matchPhone && !matchMode) continue;
+                }
+
+                matchedCount++;
+                if (tableRows.length >= historyRenderLimit) continue;
+
+                let formattedTimeStr = validDate ? `${fastDateFmt.format(d)} @ ${fastTimeFmt.format(d)}` : "N/A";
+                let isReturnItem = billInstance.isReturn;
+                let origAmt = billInstance.originalBilledAmount !== undefined ? billInstance.originalBilledAmount : billInstance.netTotalPaid;
+                let postDiscAmt = billInstance.postBillDiscountAmount || 0;
+                let postDiscPct = billInstance.postBillDiscountPercent || 0;
+                let currentPayMode = billInstance.paymentMode || 'Cash';
+
+                let payModeCellHtml = isReturnItem
+                    ? `<span style="color:#64748b; font-size:0.85rem;">N/A</span>`
+                    : `<select class="table-input"
+                               style="width: 95px; font-weight: 700; color: ${currentPayMode === 'Online' ? '#0369a1' : '#15803d'}; background: ${currentPayMode === 'Online' ? '#f0f9ff' : '#f0fdf4'}; border-color: ${currentPayMode === 'Online' ? '#bae6fd' : '#bbf7d0'};"
+                               onchange="updateOrderPaymentMode('${billInstance.timestamp}', this.value)">
+                           <option value="Cash" ${currentPayMode === 'Cash' ? 'selected' : ''}>Cash</option>
+                           <option value="Online" ${currentPayMode === 'Online' ? 'selected' : ''}>Online</option>
+                       </select>`;
+
+                let amountCellHtml = '';
+                if (isReturnItem) {
+                    amountCellHtml = `<strong style="color: var(--danger);">₹${billInstance.netTotalPaid.toFixed(2)}</strong>`;
+                } else {
+                    amountCellHtml = `
+                        <div style="display:flex; flex-direction:column; align-items:flex-end; gap:3px;">
+                            <div style="display:flex; align-items:center; gap:5px; justify-content:flex-end;">
+                                <span style="font-size:0.78rem; color:#64748b;" title="Actual amount paid after bill">Actual ₹</span>
+                                <input type="number" step="0.01" min="0" class="table-input"
+                                       value="${billInstance.netTotalPaid.toFixed(2)}"
+                                       title="Enter final amount received after making the bill — auto-applies discount"
+                                       style="width: 105px; text-align: right; font-weight: 700; color: var(--odoo-purple); border-color: #cbd5e1;"
+                                       onchange="updatePostBillActualAmount('${billInstance.timestamp}', this.value)">
+                            </div>
+                            ${postDiscAmt > 0.005
+                                ? `<div style="font-size:0.75rem; color:#15803d; font-weight:600;">
+                                     <span style="text-decoration:line-through; color:#94a3b8; margin-right:4px;">₹${origAmt.toFixed(2)}</span>
+                                     Disc: -₹${postDiscAmt.toFixed(2)} (${postDiscPct.toFixed(1)}%)
+                                   </div>`
+                                : `<div style="font-size:0.72rem; color:#94a3b8;">Edit amount to apply post-bill disc</div>`
+                            }
+                        </div>`;
+                }
+
+                tableRows.push(`
+                    <tr style="${isReturnItem ? 'background:#fff5f5;' : ''}">
+                        <td style="font-weight: 700; color: ${isReturnItem ? 'var(--danger)' : 'var(--odoo-teal)'};">
+                            <input type="text" class="table-input" value="${billInstance.sequenceIndex}" 
+                                   style="font-weight: bold; width: 100px; color: ${isReturnItem ? 'var(--danger)' : 'var(--odoo-teal)'};" 
+                                   onchange="updateOrderReferenceNumber('${billInstance.timestamp}', this.value)">
+                        </td>
+                        <td style="font-weight: 600; color: #444;">${formattedTimeStr}</td>
+                        <td>
+                            <span class="clickable-name" title="Click to view items or load this bill map" onclick="${isReturnItem ? '' : `loadHistoricalBillIntoActiveWorkspace('${billInstance.timestamp}')`}">${billInstance.customerName} ${isReturnItem ? '<b style="color:var(--danger);">[RETURN]</b>' : ''}</span>
+                            <small style="display:block; color:#888; cursor:pointer;" onclick="toggleHistoricalItemsDropdown('${billInstance.timestamp}'); event.stopPropagation();">[Inspect Items Dropdown]</small>
+                            <div class="history-items-dropdown hidden" id="drop-items-${billInstance.timestamp}"></div>
+                        </td>
+                        <td><span style="font-family: monospace;">${billInstance.customerPhone}</span></td>
+                        <td>${payModeCellHtml}</td>
+                        <td style="text-align: right;">${amountCellHtml}</td>
+                        <td style="text-align: center; white-space: nowrap;">
+                            ${!isReturnItem ? `
+                            <button class="action-btn" style="padding: 2px 8px; color: var(--odoo-purple); background:#f3e8ff; border:1px solid #d8b4fe; margin-right:4px;" 
+                                    onclick="reprintLedgerBillByTimestamp('${billInstance.timestamp}')" title="Print Updated Receipt">
+                                <i class="fa-solid fa-print"></i>
+                            </button>` : ''}
+                            <button class="action-btn" style="padding: 2px 8px; color: var(--danger); background:#fee2e2; border:1px solid #fca5a5;" 
+                                    onclick="purgeSingleSpecificBill('${billInstance.timestamp}')" title="Delete Bill">
+                                <i class="fa-solid fa-trash-can"></i>
+                            </button>
+                        </td>
+                    </tr>`);
+            }
+
+            tbody.innerHTML = tableRows.join('');
+
+            const showingLbl = document.getElementById('history-showing-label');
+            const loadMoreBtn = document.getElementById('history-load-more-btn');
+            if (showingLbl) {
+                showingLbl.innerText = matchedCount > 0 ? `Showing ${tableRows.length} of ${matchedCount} orders` : '0 orders';
+            }
+            if (loadMoreBtn) {
+                loadMoreBtn.classList.toggle('hidden', tableRows.length >= matchedCount);
+            }
+
+            document.getElementById('slip-metric-total').innerText = aggregateSalesSum.toFixed(2);
+            const realizedEl = document.getElementById('slip-metric-realized');
+            if (realizedEl) realizedEl.innerText = realizedProfitSum.toFixed(2);
+            const postDiscEl = document.getElementById('slip-metric-postdisc');
+            if (postDiscEl) postDiscEl.innerText = totalPostBillDiscountSum.toFixed(2);
+            document.getElementById('slip-metric-returns').innerText = totalReturnDeductionSum.toFixed(2);
+            const cashEl = document.getElementById('slip-metric-cash');
+            if (cashEl) cashEl.innerText = cashTotalSum.toFixed(2);
+            const onlineEl = document.getElementById('slip-metric-online');
+            if (onlineEl) onlineEl.innerText = onlineTotalSum.toFixed(2);
+            document.getElementById('slip-metric-count').innerText = counterTickets;
+
+            // Render Day-Wise Breakdown Cards
+            const dayGrid = document.getElementById('daily-totals-grid');
+            if (dayGrid) {
+                const dayKeys = Object.keys(dailyMap);
+                if (dayKeys.length === 0) {
+                    dayGrid.innerHTML = '<div style="color:gray; font-size:0.85rem; grid-column: 1/-1;">No daily records available.</div>';
+                } else {
+                    dayGrid.innerHTML = dayKeys.map(dKey => `
+                        <div style="background: white; border: 1px solid #cbd5e1; border-left: 4px solid #10b981; border-radius: 6px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            <div style="font-size: 0.85rem; font-weight: 700; color: #047857;">${dKey}</div>
+                            <div style="font-size: 1.3rem; font-weight: 800; color: #111827; margin-top: 4px;">₹${dailyMap[dKey].total.toFixed(2)}</div>
+                            <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">${dailyMap[dKey].count} Orders</div>
+                        </div>
+                    `).join('');
+                }
+            }
+
+            // Render Month-Wise Breakdown Cards
+            const monthGrid = document.getElementById('monthly-totals-grid');
+            if (monthGrid) {
+                const monthKeys = Object.keys(monthlyMap);
+                if (monthKeys.length === 0) {
+                    monthGrid.innerHTML = '<div style="color:gray; font-size:0.85rem; grid-column: 1/-1;">No monthly records available.</div>';
+                } else {
+                    monthGrid.innerHTML = monthKeys.map(mKey => `
+                        <div style="background: white; border: 1px solid #cbd5e1; border-left: 4px solid var(--odoo-purple); border-radius: 6px; padding: 12px 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);">
+                            <div style="font-size: 0.85rem; font-weight: 700; color: var(--odoo-purple);">${mKey}</div>
+                            <div style="font-size: 1.3rem; font-weight: 800; color: var(--odoo-purple-dark); margin-top: 4px;">₹${monthlyMap[mKey].total.toFixed(2)}</div>
+                            <div style="font-size: 0.75rem; color: #64748b; margin-top: 2px;">${monthlyMap[mKey].count} Orders Ingested</div>
+                        </div>
+                    `).join('');
+                }
+            }
+        }
+
+        function toggleHistoricalItemsDropdown(timestampId) {
+            const dropEl = document.getElementById(`drop-items-${timestampId}`);
+            if (!dropEl) return;
+            const willShow = dropEl.classList.contains('hidden');
+            if (willShow) {
+                const billInstance = customerOrderHistory.find(b => b.timestamp === timestampId);
+                if (billInstance && billInstance.itemsOrdered && billInstance.itemsOrdered.length > 0) {
+                    let htmlParts = billInstance.itemsOrdered.map(itm => `
+                        <div class="history-item-row">
+                            <span>• <b>${itm.name}</b> x${itm.qty}</span>
+                            <span>₹${itm.totalValue.toFixed(2)}</span>
+                        </div>`);
+                    if (billInstance.globalDiscountApplied && billInstance.globalDiscountApplied > 0) {
+                        htmlParts.push(`
+                            <div class="history-item-row" style="color:var(--danger); font-weight:bold; border-top:1px dashed #999; margin-top:4px; padding-top:4px;">
+                                <span>Invoice Discount Applied</span>
+                                <span>-${billInstance.globalDiscountApplied}%</span>
+                            </div>`);
+                    }
+                    if (billInstance.postBillDiscountAmount && billInstance.postBillDiscountAmount > 0.005) {
+                        const origAmt = billInstance.originalBilledAmount !== undefined ? billInstance.originalBilledAmount : (billInstance.netTotalPaid + billInstance.postBillDiscountAmount);
+                        htmlParts.push(`
+                            <div class="history-item-row" style="color:#15803d; font-weight:bold; border-top:1px dashed #999; margin-top:4px; padding-top:4px;">
+                                <span>Post-Bill Discount (Orig: ₹${origAmt.toFixed(2)})</span>
+                                <span>-₹${billInstance.postBillDiscountAmount.toFixed(2)} (${(billInstance.postBillDiscountPercent || 0).toFixed(1)}%)</span>
+                            </div>`);
+                    }
+                    dropEl.innerHTML = htmlParts.join('');
+                } else {
+                    dropEl.innerHTML = `<div style="color:gray;">No recorded lines found inside this copy.</div>`;
+                }
+            }
+            dropEl.classList.toggle('hidden');
+        }
+
+        function purgeSingleSpecificBill(timestampId) {
+            if(confirm("Are you sure you want to delete this specific entry from the ledger memory?")) {
+                customerOrderHistory = customerOrderHistory.filter(bill => bill.timestamp !== timestampId);
+                localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+                renderDaySlipLedger();
+                renderReturnsTable();
+                renderQuickBillsTable();
+                generateNewTicketReferenceCode();
+            }
+        }
+
+        function purgeEntireDaySlipLedger() {
+            if(customerOrderHistory.length === 0) return alert("The ledger is already empty.");
+            
+            if(confirm("CRITICAL WARNING: Are you sure you want to clear the ENTIRE Day Slip dataset? This resets your tracked records back to zero!")) {
+                customerOrderHistory = [];
+                legacyCounterMax = 1;
+                localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+                localStorage.setItem('odoo_counter_max', legacyCounterMax);
+                renderDaySlipLedger();
+                renderReturnsTable();
+                renderQuickBillsTable();
+                generateNewTicketReferenceCode();
+            }
+        }
+
+        function getLocalYYYYMMDD(dateObj) {
+            const y = dateObj.getFullYear();
+            const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+            const d = String(dateObj.getDate()).padStart(2, '0');
+            return `${y}-${m}-${d}`;
+        }
+
+        function executeDaySlipPrintPipeline() {
+            executeFilteredDaySlipPrintPipeline('ALL', null);
+        }
+
+        function executeDateFilteredLedgerPrintPipeline(modeFilter) {
+            const datePicker = document.getElementById('day-ledger-date-picker');
+            const selectedDate = datePicker ? datePicker.value : '';
+            if (!selectedDate) {
+                return alert("Please select a date from the calendar first.");
+            }
+            executeFilteredDaySlipPrintPipeline(modeFilter, selectedDate);
+        }
+
+        function executeFilteredDaySlipPrintPipeline(modeFilter, selectedDateStr) {
+            let totalSales = 0;
+            let matchedBillsCount = 0;
+            let printRowsHtml = '';
+            const timestampNow = new Date().toLocaleString();
+            
+            const titleEl = document.getElementById('ds-print-report-title');
+            if (titleEl) {
+                if (modeFilter === 'Cash') {
+                    titleEl.innerText = selectedDateStr ? 'Day-Wise Cash Ledger Report' : 'Cash Ledger Statement Report';
+                } else if (modeFilter === 'Online') {
+                    titleEl.innerText = selectedDateStr ? 'Day-Wise Online Ledger Report' : 'Online Ledger Statement Report';
+                } else {
+                    titleEl.innerText = 'Day Slip Statement Report';
+                }
+            }
+
+            const dateLabelEl = document.getElementById('ds-print-date-label');
+            if (dateLabelEl) {
+                if (selectedDateStr) {
+                    const [yy, mm, dd] = selectedDateStr.split('-').map(Number);
+                    const displayDateObj = new Date(yy, mm - 1, dd);
+                    const formattedDateHeader = displayDateObj.toLocaleDateString('en-IN', {
+                        weekday: 'short',
+                        day: '2-digit',
+                        month: 'short',
+                        year: 'numeric'
+                    });
+                    dateLabelEl.innerText = `Date: ${formattedDateHeader}`;
+                    dateLabelEl.style.display = 'block';
+                } else {
+                    dateLabelEl.innerText = '';
+                    dateLabelEl.style.display = 'none';
+                }
+            }
+
+            document.getElementById('ds-print-generation-time').innerText = timestampNow;
+
+            customerOrderHistory.forEach((bill) => {
+                const billMode = bill.paymentMode || 'Cash';
+                if (modeFilter === 'Cash' && (bill.isReturn || billMode !== 'Cash')) return;
+                if (modeFilter === 'Online' && (bill.isReturn || billMode !== 'Online')) return;
+
+                let d = new Date(bill.timestamp);
+                if (selectedDateStr) {
+                    if (isNaN(d) || getLocalYYYYMMDD(d) !== selectedDateStr) return;
+                }
+
+                matchedBillsCount++;
+                totalSales += bill.netTotalPaid;
+                let formattedTimeStr = "N/A";
+                try {
+                    formattedTimeStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                } catch(e){}
+
+                printRowsHtml += `
+                    <tr style="border-bottom: 1px solid #ddd; ${bill.isReturn ? 'background:#fff5f5;' : ''}">
+                        <td style="padding: 6px; font-weight:bold;">${bill.sequenceIndex}</td>
+                        <td style="padding: 6px;">${formattedTimeStr}</td>
+                        <td style="padding: 6px;">${bill.customerName} ${bill.isReturn ? '[RETURN]' : ''}</td>
+                        <td style="padding: 6px;">${bill.customerPhone}</td>
+                        <td style="padding: 6px;">${bill.isReturn ? 'N/A' : billMode}</td>
+                        <td style="padding: 6px; text-align: right; font-weight: 600;">₹${bill.netTotalPaid.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+
+            document.getElementById('ds-print-total-sales').innerText = totalSales.toFixed(2);
+            document.getElementById('ds-print-invoice-count').innerText = matchedBillsCount;
+            document.getElementById('ds-print-table-body').innerHTML = printRowsHtml || `<tr><td colspan="6" style="text-align:center; padding:10px; color:gray;">No ${modeFilter === 'ALL' ? '' : modeFilter.toLowerCase() + ' '}recorded receipts found${selectedDateStr ? ' for ' + selectedDateStr : ''}.</td></tr>`;
+
+            document.body.classList.add('print-active-dayslip');
+            window.print();
+            document.body.classList.remove('print-active-dayslip');
+        }
+
+        /* --- ONE MONTH SLIP PRINT PIPELINE --- */
+        function executeMonthlySlipPrintPipeline() {
+            const pickerVal = document.getElementById('month-slip-picker').value;
+            if (!pickerVal) {
+                return alert("Please select a target month and year first.");
+            }
+
+            const [targetYear, targetMonth] = pickerVal.split('-');
+            const targetDateObj = new Date(targetYear, targetMonth - 1, 1);
+            const formattedMonthLabel = targetDateObj.toLocaleString('default', { month: 'long', year: 'numeric' });
+
+            let totalMonthlySales = 0;
+            let monthlyInvoices = [];
+            let printRowsHtml = '';
+            const timestampNow = new Date().toLocaleString();
+
+            document.getElementById('ms-print-generation-time').innerText = timestampNow;
+            document.getElementById('ms-print-month-label').innerText = `Month: ${formattedMonthLabel}`;
+
+            customerOrderHistory.forEach((bill) => {
+                let d = new Date(bill.timestamp);
+                if (!isNaN(d)) {
+                    let billYear = d.getFullYear().toString();
+                    let billMonth = String(d.getMonth() + 1).padStart(2, '0');
+                    
+                    if (billYear === targetYear && billMonth === targetMonth) {
+                        monthlyInvoices.push(bill);
+                        totalMonthlySales += bill.netTotalPaid;
+
+                        let formattedTimeStr = "N/A";
+                        try {
+                            formattedTimeStr = d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+                        } catch(e){}
+
+                        printRowsHtml += `
+                            <tr style="border-bottom: 1px solid #ddd; ${bill.isReturn ? 'background:#fff5f5;' : ''}">
+                                <td style="padding: 6px; font-weight:bold;">${bill.sequenceIndex}</td>
+                                <td style="padding: 6px;">${formattedTimeStr}</td>
+                                <td style="padding: 6px;">${bill.customerName} ${bill.isReturn ? '[RETURN]' : ''}</td>
+                                <td style="padding: 6px;">${bill.customerPhone}</td>
+                                <td style="padding: 6px;">${bill.isReturn ? 'N/A' : (bill.paymentMode || 'Cash')}</td>
+                                <td style="padding: 6px; text-align: right; font-weight: 600;">₹${bill.netTotalPaid.toFixed(2)}</td>
+                            </tr>
+                        `;
+                    }
+                }
+            });
+
+            document.getElementById('ms-print-total-sales').innerText = totalMonthlySales.toFixed(2);
+            document.getElementById('ms-print-invoice-count').innerText = monthlyInvoices.length;
+            document.getElementById('ms-print-table-body').innerHTML = printRowsHtml || '<tr><td colspan="6" style="text-align:center; padding:10px; color:gray;">No recorded receipts for the selected month.</td></tr>';
+
+            document.body.classList.add('print-active-monthslip');
+            window.print();
+            document.body.classList.remove('print-active-monthslip');
+        }
+
+        function launchCustomerSelectionModal() { document.getElementById('modal-customer-selection').classList.remove('hidden'); renderModalCustomerRows(); }
+        function closeCustomerModal() { document.getElementById('modal-customer-selection').classList.add('hidden'); document.getElementById('barcode-scan-catcher').focus(); }
+        
+        function selectCheckoutPaymentMode(mode) {
+            selectedCheckoutPaymentMode = mode === 'Online' ? 'Online' : 'Cash';
+            document.getElementById('btn-paymode-cash').classList.toggle('active', selectedCheckoutPaymentMode === 'Cash');
+            document.getElementById('btn-paymode-online').classList.toggle('active', selectedCheckoutPaymentMode === 'Online');
+        }
+
+        function triggerCheckoutModal() {
+            if(posCart.length === 0) return alert("Cart empty.");
+            const due = document.getElementById('sum-grand').innerText;
+            document.getElementById('chk-due').innerText = due;
+            document.getElementById('chk-tendered').value = due;
+            document.getElementById('chk-customer').innerText = activeLinkedCustomerNode ? activeLinkedCustomerNode.name : "Walk-In Profile";
+            document.getElementById('chk-change').innerText = "0.00";
+            selectCheckoutPaymentMode(selectedCheckoutPaymentMode || 'Cash');
+            document.getElementById('modal-checkout-validation').classList.remove('hidden');
+        }
+        function closeCheckoutModal() { document.getElementById('modal-checkout-validation').classList.add('hidden'); document.getElementById('barcode-scan-catcher').focus(); }
+        function runChangeMathematics() { const due = parseFloat(document.getElementById('chk-due').innerText) || 0; const tend = parseFloat(document.getElementById('chk-tendered').value) || 0; document.getElementById('chk-change').innerText = Math.max(0, tend - due).toFixed(2); }
+
+        function renderModalCustomerRows() {
+            const bucket = document.getElementById('modal-customer-rows-bucket');
+            const searchVal = document.getElementById('modal-cust-search').value.toLowerCase().trim();
+            const rows = [];
+            const activeId = activeLinkedCustomerNode ? activeLinkedCustomerNode.id : null;
+
+            for (let i = 0; i < customersDB.length; i++) {
+                const cust = customersDB[i];
+                if (!searchVal ||
+                    (cust.name && cust.name.toLowerCase().includes(searchVal)) ||
+                    (cust.phone && cust.phone.includes(searchVal))) {
+                    rows.push(`
+                        <div class="customer-list-row ${activeId === cust.id ? 'selected' : ''}" onclick="linkCustomerProfileContextToCurrentOrder('${escapeAttr(cust.id)}')">
+                            <div><b>${escapeAttr(cust.name)}</b> <br> <small>${escapeAttr(cust.phone)}</small></div>
+                            <div><span style="font-size:0.8rem; background:rgba(0,0,0,0.05); padding:2px 6px; border-radius:4px;">GSTIN: ${escapeAttr(cust.taxId) || 'N/A'}</span></div>
+                        </div>`);
+                    if (rows.length >= modalCustRenderLimit) break;
+                }
+            }
+            bucket.innerHTML = rows.length > 0 ? rows.join('') : '<div style="text-align:center; color:gray; padding:12px;">No matching clients found.</div>';
+        }
+
+        function linkCustomerProfileContextToCurrentOrder(id) { activeLinkedCustomerNode = customersDB.find(c => c.id === id); const tag = document.getElementById('customer-active-indicator'); tag.innerHTML = `<i class="fa-solid fa-user"></i> Linked Client: <b>${activeLinkedCustomerNode.name}</b>`; tag.classList.remove('hidden'); closeCustomerModal(); }
+        function unlinkActiveCustomerFromOrder() { activeLinkedCustomerNode = null; document.getElementById('customer-active-indicator').classList.add('hidden'); closeCustomerModal(); }
+
+        function executeInvoiceGenerationReceiptPipeline() {
+            // Set current date & time on receipt
+            const now = new Date();
+            document.getElementById('r-date-top').innerText = now.toLocaleDateString() + ' ' + now.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+            document.getElementById('r-cust-top').innerText = activeLinkedCustomerNode ? activeLinkedCustomerNode.name : "Walk-in Customer";
+            document.getElementById('r-phone-top').innerText = activeLinkedCustomerNode ? activeLinkedCustomerNode.phone : "N/A";
+            document.getElementById('r-pay-mode').innerText = selectedCheckoutPaymentMode;
+            
+            const subtotalRaw = parseFloat(document.getElementById('sum-subtotal').innerText) || 0;
+            const netGrandDue = parseFloat(document.getElementById('chk-due').innerText) || 0;
+            const globalDiscountPercent = parseFloat(document.getElementById('sum-global-discount').value) || 0;
+
+            const assignedSequenceNum = document.getElementById('lbl-order-id').value.trim();
+            document.getElementById('r-ref-box').innerText = `Ref: ${assignedSequenceNum}`;
+
+            let itemsHtml = '';
+            let summaryHistoryItemsSnapshot = []; 
+
+            posCart.forEach(line => {
+                const price = line.overridePrice !== null ? line.overridePrice : line.product.price;
+                const netRate = price * (1 - (line.discount/100));
+                const lineTotal = netRate * line.qty;
+                
+                summaryHistoryItemsSnapshot.push({
+                    productId: line.product.id,
+                    name: line.product.name,
+                    qty: line.qty,
+                    discount: line.discount,
+                    finalPrice: netRate,
+                    totalValue: lineTotal
+                });
+
+                itemsHtml += `
+                    <tr style="border-bottom: 1px dashed #ccc;">
+                        <td style="padding: 6px 0;">
+                            ${line.product.name}
+                            ${line.discount > 0 ? `<br><small style="color:#666;">(Disc: ${line.discount}%)</small>` : ''}
+                        </td>
+                        <td style="padding: 6px 0; text-align: center;">${line.qty}</td>
+                        <td style="padding: 6px 0; text-align: right;">₹${netRate.toFixed(2)}</td>
+                        <td style="padding: 6px 0; text-align: right; font-weight: 600;">₹${lineTotal.toFixed(2)}</td>
+                    </tr>
+                `;
+            });
+            document.getElementById('r-items-box').innerHTML = itemsHtml;
+
+            let receiptSummaryHTML = '';
+            if (globalDiscountPercent > 0) {
+                receiptSummaryHTML += `
+                    <div style="display:flex; justify-content:space-between; font-size: 13px;">
+                        <span>Subtotal:</span>
+                        <span>₹${subtotalRaw.toFixed(2)}</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size: 13px; color:var(--danger);">
+                        <span>Global Discount (${globalDiscountPercent}%):</span>
+                        <span>-₹${(subtotalRaw - netGrandDue).toFixed(2)}</span>
+                    </div>
+                `;
+            }
+            receiptSummaryHTML += `
+                <div style="display:flex; justify-content:space-between; font-weight:bold; font-size: 16px; margin-top:4px;">
+                    <span>TOTAL DUE:</span>
+                    <span>₹${netGrandDue.toFixed(2)}</span>
+                </div>
+            `;
+            document.getElementById('r-summary-block').innerHTML = receiptSummaryHTML;
+
+            const currentTimestamp = new Date().toISOString();
+
+            if (activeEditingBillTimestamp) {
+                const existingIndex = customerOrderHistory.findIndex(b => b.timestamp === activeEditingBillTimestamp);
+                if (existingIndex !== -1) {
+                    customerOrderHistory[existingIndex] = {
+                        sequenceIndex: assignedSequenceNum,
+                        timestamp: activeEditingBillTimestamp,
+                        customerId: activeLinkedCustomerNode ? activeLinkedCustomerNode.id : "walk-in",
+                        customerName: activeLinkedCustomerNode ? activeLinkedCustomerNode.name : "Walk-in Customer",
+                        customerPhone: activeLinkedCustomerNode ? activeLinkedCustomerNode.phone : "N/A",
+                        paymentMode: selectedCheckoutPaymentMode,
+                        originalBilledAmount: netGrandDue,
+                        netTotalPaid: netGrandDue,
+                        postBillDiscountAmount: 0,
+                        postBillDiscountPercent: 0,
+                        globalDiscountApplied: globalDiscountPercent,
+                        itemsOrdered: summaryHistoryItemsSnapshot
+                    };
+                }
+                activeEditingBillTimestamp = null;
+            } else {
+                customerOrderHistory.push({
+                    sequenceIndex: assignedSequenceNum,
+                    timestamp: currentTimestamp,
+                    customerId: activeLinkedCustomerNode ? activeLinkedCustomerNode.id : "walk-in",
+                    customerName: activeLinkedCustomerNode ? activeLinkedCustomerNode.name : "Walk-in Customer",
+                    customerPhone: activeLinkedCustomerNode ? activeLinkedCustomerNode.phone : "N/A",
+                    paymentMode: selectedCheckoutPaymentMode,
+                    originalBilledAmount: netGrandDue,
+                    netTotalPaid: netGrandDue,
+                    postBillDiscountAmount: 0,
+                    postBillDiscountPercent: 0,
+                    globalDiscountApplied: globalDiscountPercent,
+                    itemsOrdered: summaryHistoryItemsSnapshot
+                });
+                legacyCounterMax++;
+            }
+
+            localStorage.setItem('odoo_history_db', JSON.stringify(customerOrderHistory));
+            localStorage.setItem('odoo_counter_max', legacyCounterMax);
+
+            closeCheckoutModal();
+
+            document.body.classList.add('print-active-receipt');
+            window.print();
+            document.body.classList.remove('print-active-receipt');
+
+            posCart = [];
+            posSelectedCartIndex = null;
+            activeLinkedCustomerNode = null;
+            selectedCheckoutPaymentMode = 'Cash';
+            document.getElementById('sum-global-discount').value = 0;
+            document.getElementById('customer-active-indicator').classList.add('hidden');
+
+            refreshInvoiceDisplayWorkspace();
+            generateNewTicketReferenceCode();
+            renderDaySlipLedger();
+            
+            document.getElementById('barcode-scan-catcher').focus();
+        }
+    </script>
+</body>
+</html>
